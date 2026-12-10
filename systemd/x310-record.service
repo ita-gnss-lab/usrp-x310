@@ -1,13 +1,9 @@
 [Unit]
 Description=USRP X310 scheduled I/Q recording (max 2/day, 21:00-23:00 local time only)
-After=network-online.target
-Wants=network-online.target
 
 [Service]
 Type=oneshot
-User=tapyu
-Group=tapyu
-# Creates/owns /var/lib/x310-recorder (count files + lock), exposed to the
+# Creates/owns ~/.local/state/x310-recorder (count files + lock), exposed to the
 # script as $STATE_DIRECTORY.
 StateDirectory=x310-recorder
 WorkingDirectory=/home/tapyu/git/usrp-x310
