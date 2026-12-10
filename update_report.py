@@ -5,12 +5,15 @@ Called by systemd/x310-record.sh after every recording. For the given <name>.sig
      when it is the day's first recording, then a \\subsection{RC0/RC1} with its metadata table, a
      \\subsubsection{Scintillation Indices} and, when gnss_sdr_out2tex.py has written them, one
      \\subsubsection{RC<n>-sol<k>} per PVT solution with its GNSS-SDR results (report/gnss_sdr/<name>/results*.tex);
-  2. keeps only the last KEPT_RECORDING_DAYS (15) recording days in that part, deleting the older days' sections
-     and their report/gnss_sdr/<name>/ results, so the PDF stays small enough for WhatsApp;
+  2. keeps only the last KEPT_RECORDING_DAYS (15) recording days in that part (a rolling window, so the PDF stays
+     small enough for WhatsApp). Each recording of an older day leaves it by its scintillation class
+     (report_lib.roll_temporary_window): moderate or strong, its archive moves to <--recordings-dir>/scint_corrupted
+     and its metadata + scintillation indices to the "Permanent scintillating data" part; no scintillation or
+     unknown (no scintillation result), its archive is DELETED from --recordings-dir, with its report results.
+     Nothing is rolled while --recordings-dir is missing (NAS not mounted);
   3. refreshes the temporary recording calendar (opening that part) from the archives of --recordings-dir in those
      15 days, and the permanent recording calendar (opening the "Permanent scintillating data" part) from the
-     archives of --permanent-dir (none yet: the permanent storage of scintillation-corrupted recordings is not
-     automated);
+     archives of <--recordings-dir>/scint_corrupted;
   4. compiles the report (pdflatex, biber, pdflatex) into report/main.pdf.
 A recording already in the report is not added twice (step 1 is skipped, steps 2-4 still run). The periodic
 WhatsApp message (send_whatsapp_msg.py) then only sends the compiled PDF.
@@ -32,9 +35,9 @@ Examples:
 import argparse
 from pathlib import Path
 
-from report_lib import (KEPT_RECORDING_DAYS, PERMANENT_CALENDAR_CAPTION, PERMANENT_CALENDAR_LABEL,
+from report_lib import (KEPT_RECORDING_DAYS, PERMANENT_CALENDAR_CAPTION, PERMANENT_CALENDAR_LABEL, PERMANENT_SUBDIR,
                         TEMPORARY_CALENDAR_CAPTION, TEMPORARY_CALENDAR_LABEL, append_to_report, compile_report_pdf,
-                        load_sessions, prune_old_days, rebuild_recordings, tex_escape, update_calendar_table)
+                        load_sessions, rebuild_recordings, roll_temporary_window, tex_escape, update_calendar_table)
 
 
 def parse_args():
@@ -46,8 +49,6 @@ def parse_args():
                    help="instead of one archive, rewrite the block of every recording already in the report")
     p.add_argument("--recordings-dir", type=Path, default=Path("recordings"),
                    help="directory holding every recording (for the day's First/Second numbering and the calendar)")
-    p.add_argument("--permanent-dir", type=Path, default=None,
-                   help="directory of the scintillation-corrupted recordings kept permanently (permanent calendar)")
     p.add_argument("--tex-path", type=Path, default=Path("report/main.tex"), help="the LaTeX report")
     return p.parse_args()
 
@@ -65,7 +66,7 @@ def main():
         rebuild_recordings(args.tex_path, sessions)
         new = []
     elif args.missing:
-        # load_sessions sorts them by date; older days would only be dropped again by prune_old_days
+        # load_sessions sorts them by date; older days would only be rolled out again by roll_temporary_window
         recent_days = sorted({s["datetime"].date() for s in sessions})[-KEPT_RECORDING_DAYS:]
         new = [s for s in sessions if s["datetime"].date() in recent_days and not in_report(args.tex_path, s["name"])]
     else:
@@ -82,11 +83,12 @@ def main():
             new = []
     for session in new:  # one at a time: each may start a new day section
         append_to_report([session], args.tex_path, sessions)
-    prune_old_days(args.tex_path)
+    roll_temporary_window(args.tex_path, args.recordings_dir)
     recent_days = sorted({s["datetime"].date() for s in sessions})[-KEPT_RECORDING_DAYS:]
     update_calendar_table(args.tex_path, [s for s in sessions if s["datetime"].date() in recent_days],
                           TEMPORARY_CALENDAR_CAPTION, TEMPORARY_CALENDAR_LABEL)
-    permanent = load_sessions(args.permanent_dir) if args.permanent_dir and args.permanent_dir.is_dir() else []
+    permanent_dir = args.recordings_dir / PERMANENT_SUBDIR
+    permanent = load_sessions(permanent_dir) if permanent_dir.is_dir() else []
     update_calendar_table(args.tex_path, permanent, PERMANENT_CALENDAR_CAPTION, PERMANENT_CALENDAR_LABEL)
     print(f"compiled {compile_report_pdf(args.tex_path)}")
 

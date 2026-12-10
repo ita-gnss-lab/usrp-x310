@@ -22,7 +22,10 @@
 #      report/gnss_sdr/<name>/ (gnss_sdr_out2tex.py), plus each run's S4 / sigma_phi curves and scintillation
 #      severity class (scintillation_lib.py)
 #   8. adds the recording (metadata table + those GNSS-SDR results) to report/main.tex and recompiles the PDF
-#      (update_report.py); the 15-day x310-report.service only sends that PDF by WhatsApp
+#      (update_report.py); the 15-day x310-report.service only sends that PDF by WhatsApp. The report's temporary
+#      part is a 15-recording-day rolling window: the archives of the days leaving it are moved to
+#      $NAS_DIR/scint_corrupted (moderate or strong scintillation) or DELETED from the NAS (no scintillation, or
+#      unknown class) -- report_lib.roll_temporary_window
 #   9. commits the report (report/main.tex, main.pdf, report/gnss_sdr/) and pushes it to GitHub (push_report)
 #   Steps 7-9 are never fatal: a failure leaves the recording itself untouched and is only logged
 #

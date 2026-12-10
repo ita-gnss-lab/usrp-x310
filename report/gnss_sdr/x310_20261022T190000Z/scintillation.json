@@ -1,7 +1,7 @@
 {
  "run": "x310_20261022T190000Z",
  "title": "GPS L1 C/A + L5",
- "class": "none",
+ "class": "no scintillation",
  "satellites": [
   {
    "band": "L1 C/A",
@@ -1054,7 +1054,7 @@
    "outputs_per_block": 1,
    "is_phase_reference": false,
    "is_classified": false,
-   "class": "none"
+   "class": "no scintillation"
   },
   {
    "band": "L1 C/A",
@@ -2091,7 +2091,7 @@
    "outputs_per_block": 1,
    "is_phase_reference": false,
    "is_classified": true,
-   "class": "none"
+   "class": "no scintillation"
   },
   {
    "band": "L1 C/A",
@@ -3159,7 +3159,7 @@
    "outputs_per_block": 1,
    "is_phase_reference": false,
    "is_classified": true,
-   "class": "none"
+   "class": "no scintillation"
   },
   {
    "band": "L1 C/A",
@@ -4180,7 +4180,7 @@
    "outputs_per_block": 1,
    "is_phase_reference": false,
    "is_classified": false,
-   "class": "none"
+   "class": "no scintillation"
   },
   {
    "band": "L1 C/A",
@@ -5217,7 +5217,7 @@
    "outputs_per_block": 1,
    "is_phase_reference": false,
    "is_classified": false,
-   "class": "none"
+   "class": "no scintillation"
   },
   {
    "band": "L1 C/A",
@@ -6270,7 +6270,7 @@
    "outputs_per_block": 1,
    "is_phase_reference": false,
    "is_classified": true,
-   "class": "none"
+   "class": "no scintillation"
   },
   {
    "band": "L1 C/A",
@@ -7271,7 +7271,7 @@
    "outputs_per_block": 1,
    "is_phase_reference": false,
    "is_classified": false,
-   "class": "none"
+   "class": "no scintillation"
   },
   {
    "band": "L1 C/A",
@@ -8308,7 +8308,7 @@
    "outputs_per_block": 1,
    "is_phase_reference": true,
    "is_classified": true,
-   "class": "none"
+   "class": "no scintillation"
   },
   {
    "band": "L5",
@@ -9297,7 +9297,7 @@
    "outputs_per_block": 2,
    "is_phase_reference": true,
    "is_classified": true,
-   "class": "none"
+   "class": "no scintillation"
   },
   {
    "band": "L5",
@@ -9931,7 +9931,7 @@
    "outputs_per_block": 2,
    "is_phase_reference": false,
    "is_classified": false,
-   "class": "none"
+   "class": "no scintillation"
   },
   {
    "band": "L5",
@@ -10661,7 +10661,7 @@
    "outputs_per_block": 2,
    "is_phase_reference": false,
    "is_classified": false,
-   "class": "none"
+   "class": "no scintillation"
   },
   {
    "band": "L5",
@@ -11216,7 +11216,7 @@
    "outputs_per_block": 2,
    "is_phase_reference": false,
    "is_classified": true,
-   "class": "none"
+   "class": "no scintillation"
   },
   {
    "band": "L5",
@@ -11743,7 +11743,7 @@
    "outputs_per_block": 2,
    "is_phase_reference": false,
    "is_classified": true,
-   "class": "none"
+   "class": "no scintillation"
   }
  ]
 }

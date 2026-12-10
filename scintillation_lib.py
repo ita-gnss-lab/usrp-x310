@@ -37,7 +37,7 @@ sigma_phi is reported, it does not decide the class.
 
 Outputs, one set per GNSS-SDR run, in --out (default report/gnss_sdr/<name>, beside gnss_sdr_out2tex.py's):
   - scintillation.json: per band and satellite, the 60-s S4 / sigma_phi / C/N0 / elevation, the sliding-window
-    curves, and the run's class (null when no satellite could be classified: unknown, never "none")
+    curves, and the run's class (null when no satellite could be classified: unknown, never "no scintillation")
   - scintillation.jpg: S4 and sigma_phi versus time, per band and satellite
   - scintillation.tex: that figure and the run's class, \\input under the "Scintillation Indices" subsubsection of
     the recording's RCx subsection (report_lib.session_subsection_tex, which also gives the recording's class)
@@ -75,7 +75,7 @@ CN0_MASK_DB_HZ = 37.0
 PERSISTENCE_S = 30  # seconds an index must stay within a class's thresholds
 SLIDING_STEP_S = 1.0
 # (class name, lower S4 threshold): Table 3 of the report, from the weakest class
-SEVERITY_CLASSES = (("none", 0.0), ("moderate", 0.2), ("strong", 0.5))
+SEVERITY_CLASSES = (("no scintillation", 0.0), ("moderate", 0.2), ("strong", 0.5))
 EPHEMERIS_FILES = ("gps_ephemeris.xml", "gal_ephemeris.xml")
 GALILEO_BANDS = ("1B", "5X")
 # coherent integration time [s] of the dumped abs_P where it is not the output period: GNSS-SDR's GPS L1 C/A
@@ -403,7 +403,8 @@ def process_run(run_dir):
 
 def run_class(satellites):
     """Highest class of the classified satellites; None (unknown) when none could be classified (no tracking dumps,
-    or none above the masks), so that a recording is never deleted for lack of evidence."""
+    or none above the masks). report_lib.roll_temporary_window deletes an unknown recording like a "no scintillation"
+    one when it leaves the 15-day window."""
     return max((s["class"] for s in satellites if s["is_classified"]), key=class_rank, default=None)
 
 
@@ -484,14 +485,14 @@ def main():
                                      "satellites": satellites}, indent=1))
     tex_path = write_report(out, args.tex_root, args.tag, run_title, satellites)
 
-    print(f"{'band':7} {'sat':4} {'K':>2} {'class':9} 60-s windows: S4 / sigma_phi [rad] / C/N0 [dB-Hz] / elev [deg]")
+    print(f"{'band':7} {'sat':4} {'K':>2} {'class':16} 60-s windows: S4 / sigma_phi [rad] / C/N0 [dB-Hz] / elev [deg]")
     for s in satellites:
         cells = " | ".join(
             f"{w['S4']:.2f} / {'--' if w['sigma_phi_rad'] is None else format(w['sigma_phi_rad'], '.2f')} / "
             f"{w['CN0_dB_Hz']:.0f} / {'--' if w['elevation_deg'] is None else format(w['elevation_deg'], '.0f')}"
             for w in s["windows"])
         marks = (" (phase ref.)" if s["is_phase_reference"] else "") + ("" if s["is_classified"] else " (masked)")
-        print(f"{s['band']:7} {s['satellite']:4} {s['outputs_per_block']:>2} {s['class']:9} {cells}{marks}")
+        print(f"{s['band']:7} {s['satellite']:4} {s['outputs_per_block']:>2} {s['class']:16} {cells}{marks}")
     print(f"run class: {recording_class or 'unknown (no satellite above the masks with tracking dumps)'}"
           f"  ->  wrote {json_path}, {tex_path}")
 

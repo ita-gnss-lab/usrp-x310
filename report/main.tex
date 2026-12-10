@@ -94,14 +94,10 @@ The recording is made automatically by a Linux service that follows these guidel
     \item RC0 and RC1 are saved as separated SigMF archives. See Section~\ref{sec:sigmf} for details.
     \item Each recording is processed by the GNSS-SDR\footnote{\url{https://gnss-sdr.org}, v0.0.20.} software receiver right after it is made. The final PVT solutions obtained from each recording are listed in Table~\ref{tab:pvt-solutions}.
     \item Before the GNSS-SDR processing, some preprocessing steps described in Section~\ref{sec:preprocessing} are performed.
-    \item The recorded data during the last 15 days are kept in NAS's temporary directory, while their respective receiver stage outputs (from acquisition to PVT) are appended to Part~\ref{part:temporary}. From the prompt correlator samples, the scintillation indices are also computed according to Section~\ref{part:scintillation}, and each recording is classified as either weak, moderate or strong scintillation severity.
+    \item The recordings of the last 15 recording days (days with at least one recording) are kept in NAS's temporary directory, while their respective receiver stage outputs (from acquisition to PVT) are appended to Part~\ref{part:temporary}. From the prompt correlator samples, the scintillation indices are also computed according to Part~\ref{part:scintillation}, and each recording is classified as no scintillation, moderate or strong scintillation (Section~\ref{sec:scintillation-classes}), or unknown when no satellite could be classified.
     \item This report is updated every day and automatically, with the daily recordings moved to the NAS storage and their GNSS-SDR outputs appended to Part~\ref{part:temporary}.
-    \item Every 15 days, right after the periodic report update is triggered, the following steps are performed:
-    \begin{enumerate}
-        \item the report is sent via WhatsApp to the head of the Laboratory, Prof.\ Dr.\ Felix Antreich, together with a summary of the recorded metadata.
-        \item the recordings of the past 15 days classified with moderate or strong scintillation are moved to the permanent NAS storage, and only their respective scintillation indices are appended to Part~\ref{part:permanent};
-        \item the leftover recordings in NAS's temporary directory is deleted, and Part~\ref{part:temporary} is cleared so that the next 15 days of recordings can be appended to it.
-    \end{enumerate}
+    \item Part~\ref{part:temporary} is a rolling window: at each report update, the recording days older than the last 15 leave it. Their recordings classified with moderate or strong scintillation are moved to the permanent NAS storage (\texttt{scint\_corrupted}), and only their metadata and scintillation indices are appended to Part~\ref{part:permanent}; the other recordings (no scintillation or unknown class) are deleted from the NAS.
+    \item Every 15 days, the report is sent via WhatsApp to the head of the Laboratory, Prof.\ Dr.\ Felix Antreich, together with a summary of the recorded metadata.
 \end{itemize}
 
 \begin{table}[H]
@@ -372,10 +368,10 @@ These terms are removed in three steps \cite{wendlerScintillationProcessingSoftw
   \item \textbf{Low-frequency component removal.} The remaining slow variations, which are not due to scintillation, are removed by a sixth-order Butterworth high-pass filter (a cascade of three second-order sections) with a 0.1~Hz cut-off frequency, and $\sigma_\phi$ is computed from its output.
 \end{enumerate}
 
-\section{Scintillation severity classes and storage}
+\section{Scintillation severity classes and permanent storage}
 \label{sec:scintillation-classes}
 
-The scintillation indices are compared with preset thresholds, which are empirical and vary with the application \cite{vandierendonckMeasuringIonosphericScintillation2004,jiaoComparisonEffectHighlatitude2015}. Following the usual amplitude-based detection, every 60-s $S_4$ value is assigned to one of the three severity classes of Table~\ref{tab:scintillation-classes} \cite{jiaoComparisonEffectHighlatitude2015}. To exclude multipath and noisy measurements, only satellites above a $30^\circ$ elevation mask with $C/N_0 \geq 37$~dB-Hz are considered, and the index must stay within the class thresholds for at least 30~s. A recording takes the highest class reached by any of its satellites and bands. $\sigma_\phi$ is reported alongside $S_4$, but it does not decide the class, since it depends on the stability of the receiver's oscillator.
+The scintillation indices are compared with preset thresholds, which are empirical and vary with the application \cite{vandierendonckMeasuringIonosphericScintillation2004,jiaoComparisonEffectHighlatitude2015}. Following the usual amplitude-based detection, $S_4$ is compared with the thresholds of the three severity classes of Table~\ref{tab:scintillation-classes} \cite{jiaoComparisonEffectHighlatitude2015}. To this end, $S_4$ is computed over a sliding 60-s window, moved in 1-s steps, which yields one $S_4$ value per second for each satellite and band. To exclude multipath and noisy measurements, a value counts only if its satellite is above a $30^\circ$ elevation mask (at the window centre) with a 60-s mean $C/N_0 \geq 37$~dB-Hz. A satellite reaches a class when its $S_4$ stays above the class's lower threshold (0.2 for moderate, 0.5 for strong) for at least 30 consecutive seconds, i.e., in 30 consecutive overlapping windows, which together span about 90~s of signal ($29 + 60$~s), not $30 \times 60$~s. A recording takes the highest class reached by any of its satellites, bands and GNSS-SDR runs; it is classified as unknown when no satellite passes the masks. $\sigma_\phi$ is reported alongside $S_4$, but it does not decide the class, since it depends on the stability of the receiver's oscillator.
 
 \begin{table}[H]
   \centering
@@ -383,7 +379,7 @@ The scintillation indices are compared with preset thresholds, which are empiric
     \hline
     \textbf{Class} & \textbf{$S_4$ (60 s)} & \textbf{Storage of the recording} \\
     \hline
-    No (or weak) scintillation & $S_4 \leq 0.2$ & deleted after the 15-day cycle \\
+    No scintillation & $S_4 \leq 0.2$ & deleted when it leaves the 15-day window \\
     \hline
     Moderate scintillation & $0.2 < S_4 \leq 0.5$ & permanent storage (Part~\ref{part:permanent}) \\
     \hline
@@ -394,14 +390,14 @@ The scintillation indices are compared with preset thresholds, which are empiric
   \label{tab:scintillation-classes}
 \end{table}
 
-Thus, only the recordings with moderate or strong scintillation are kept: they are moved to the permanent storage, while the recordings with no scintillation are deleted (Methodology, Part~\ref{part:data-collection}).
+Thus, only the recordings with moderate or strong scintillation are kept: they are moved to the permanent storage, while the recordings with no scintillation, and those that could not be classified (unknown class: no satellite above the masks, or no scintillation indices), are deleted (Methodology, Part~\ref{part:data-collection}).
 
 \newpage
 
 \part{Temporary GNSS data}
 \label{part:temporary}
 
-This part holds the recordings of the last 15 recording days (days with at least one recording), with all the outputs derived from them so far. This data is temporary: at the end of each 15-day cycle, only the recordings with moderate or strong scintillation (Section~\ref{sec:scintillation-classes}) are moved to the permanent storage (Part~\ref{part:permanent}), the others are deleted, and this part is overwritten with the new 15 days. Older days are kept in the repository history.
+This part holds the recordings of the last 15 recording days (days with at least one recording), with all the outputs derived from them so far. This data is temporary: when a recording day leaves the 15-day window, its recordings with moderate or strong scintillation (Section~\ref{sec:scintillation-classes}) are moved to the permanent storage (Part~\ref{part:permanent}), and the others are deleted. Older days are kept in the repository history.
 
 Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when recordings were made. The color of each day indicates how many recordings were made on that day: \textcolor{green}{green} means 2 recordings, \textcolor{blue}{blue} means 1 recording, and no color means no recording was made.
 
@@ -701,7 +697,7 @@ Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when rec
 \end{table}
 
 \subsubsection{Scintillation Indices}
-Severity class of the recording (the highest of its runs, Table~\ref{tab:scintillation-classes}): \textbf{none}.
+Severity class of the recording (the highest of its runs, Table~\ref{tab:scintillation-classes}): \textbf{no scintillation}.
 \input{gnss_sdr/x310_20261022T190000Z/scintillation.tex}
 \input{gnss_sdr/x310_20261022T190000Z/scintillation_galileo.tex}
 
@@ -760,7 +756,7 @@ A further GNSS-SDR run of the same recording; its signal source is shown in RC0-
 \end{table}
 
 \subsubsection{Scintillation Indices}
-Severity class of the recording (the highest of its runs, Table~\ref{tab:scintillation-classes}): \textbf{none}.
+Severity class of the recording (the highest of its runs, Table~\ref{tab:scintillation-classes}): \textbf{no scintillation}.
 \input{gnss_sdr/x310_20261022T193000Z/scintillation.tex}
 
 \subsubsection{RC1-sol0}

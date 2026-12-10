@@ -1,6 +1,7 @@
 """LaTeX side of the report (report/main.tex): read the recordings' metadata, append each recording to the
-"Temporary GNSS data" part (the last 15 recording days), refresh the temporary and permanent recording calendars, and
-compile the PDF.
+"Temporary GNSS data" part (the last 15 recording days: older recordings move to the permanent storage and part when
+they show moderate or strong scintillation, and are deleted otherwise, see roll_temporary_window), refresh the
+temporary and permanent recording calendars, and compile the PDF.
 
 Each recording of a day is a \\subsection "RC<n>" (n = 0 for the day's first recording, 1 for the second) holding its
 metadata table, a \\subsubsection "Scintillation Indices" (the S4 / sigma_phi figures and severity class that
@@ -33,6 +34,13 @@ TEMPORARY_CALENDAR_LABEL = "tab:temporary-calendar"
 PERMANENT_CALENDAR_CAPTION = "Permanent recording calendar."
 PERMANENT_CALENDAR_LABEL = "tab:permanent-calendar"
 BAND_NAMES = {1575.42: "L1", 1227.60: "L2", 1176.45: "L5"}  # GPS carrier [MHz] -> band name
+# scintillation_lib.SEVERITY_CLASSES' names, weakest first; a recording of one of PERMANENT_CLASSES is moved to the
+# permanent storage when it leaves the temporary window, any other (UNKNOWN_CLASS included) is deleted
+SEVERITY_CLASSES = ("no scintillation", "moderate", "strong")
+PERMANENT_CLASSES = ("moderate", "strong")
+UNKNOWN_CLASS = "unknown"
+PERMANENT_SUBDIR = "scint_corrupted"  # the permanent storage, inside the recordings directory
+NO_PERMANENT_RECORDING = "No recording has been classified and stored permanently yet."
 
 
 def freq_cell(freq_hz):
@@ -206,6 +214,15 @@ def scintillation_files(results_dir):
     return [(f, f.with_suffix(".json")) for f in tex_files]
 
 
+def recording_class(results_dir):
+    """A recording's scintillation severity class: the highest of its runs' (scintillation*.json), "unknown" when no
+    run could be classified (no scintillation_lib.py output, or no satellite above its masks)."""
+    run_classes = [json.loads(j.read_text()).get("class") if j.exists() else None
+                   for _, j in scintillation_files(results_dir)]
+    known = [c for c in run_classes if c in SEVERITY_CLASSES]
+    return max(known, key=SEVERITY_CLASSES.index) if known else UNKNOWN_CLASS
+
+
 def scintillation_tex(results_dir, tex_dir):
     """The '\\subsubsection{Scintillation Indices}' of a recording's RCx subsection: the recording's severity class
     (the highest of its runs, unknown when no run could be classified) and each run's S4 / sigma_phi figure."""
@@ -214,12 +231,8 @@ def scintillation_tex(results_dir, tex_dir):
     if not files:
         return lines + [r"\textit{Scintillation indices of this recording are not available: scintillation\_lib.py "
                         r"needs the GNSS-SDR tracking dumps, which were not kept for this recording.}"]
-    run_classes = [json.loads(j.read_text()).get("class") if j.exists() else None for _, j in files]
-    ranks = ["none", "moderate", "strong"]  # scintillation_lib.SEVERITY_CLASSES, weakest first
-    known = [c for c in run_classes if c in ranks]
-    recording_class = max(known, key=ranks.index) if known else "unknown"
     lines.append(f"Severity class of the recording (the highest of its runs, Table~\\ref{{tab:scintillation-classes}}): "
-                 f"\\textbf{{{recording_class}}}.")
+                 f"\\textbf{{{recording_class(results_dir)}}}.")
     lines += [f"\\input{{{tex.relative_to(tex_dir).as_posix()}}}" for tex, _ in files]
     return lines
 
@@ -369,26 +382,89 @@ def rebuild_recordings(tex_path, all_sessions):
     return rebuilt[::-1]
 
 
-def prune_old_days(tex_path, keep_days=KEPT_RECORDING_DAYS):
-    """Drop every "Records on dd/mm/yyyy" \\section but the keep_days most recent ones from tex_path, together with the
-    GNSS-SDR figures and tables (gnss_sdr/<name>/) its recordings \\input. Each day section runs up to the next one,
-    or to PERMANENT_PART_MARKER for the last; the permanent part after it is never touched. Returns the removed
-    days."""
+def _record_blocks(text, start, end):
+    """[(record block text, recording name)] of the recordings (\\subsection{RC<n>} ... ) within text[start:end]."""
+    heads = list(_RECORD_HEADING_RE.finditer(text, start, end))
+    blocks = []
+    for k, head in enumerate(heads):
+        stop = heads[k + 1].start() if k + 1 < len(heads) else end
+        day = _DAY_SECTION_RE.search(text, head.end(), stop)
+        stop = day.start() if day else stop
+        name = _RECORD_NAME_RE.search(text, head.end(), stop)
+        if name:
+            blocks.append((text[head.start():stop].rstrip() + "\n", name.group(1).replace(r"\_", "_")))
+    return blocks
+
+
+def _permanent_block(record_block):
+    """A recording's block for the permanent part: its metadata table and scintillation indices only (the full
+    GNSS-SDR outputs stay in the repository history)."""
+    cut = re.search(r"^(?:\\subsubsection\{RC\d+-sol\d+\}|\\textit\{GNSS-SDR processing of this recording)",
+                    record_block, re.MULTILINE)
+    return (record_block[:cut.start()] if cut else record_block).rstrip() + "\n"
+
+
+def roll_temporary_window(tex_path, recordings_dir, keep_days=KEPT_RECORDING_DAYS):
+    """Keep only the keep_days most recent "Records on dd/mm/yyyy" \\sections in tex_path's "Temporary GNSS data"
+    part (a rolling window). Each recording of an older day leaves the window according to its scintillation class
+    (recording_class):
+      - moderate or strong: its archive moves from recordings_dir to recordings_dir/PERMANENT_SUBDIR, and its block
+        (metadata + scintillation indices, its day section) to the end of the permanent part, keeping only its
+        scintillation outputs in gnss_sdr/<name>/;
+      - no scintillation or unknown: its archive (recordings_dir/<name>.sigmf) is deleted, with gnss_sdr/<name>/.
+    Nothing is done while recordings_dir is missing (e.g. the NAS is not mounted): the days are rolled on a later
+    run. Returns {name: "moved" | "deleted"}."""
     if not tex_path.exists():
-        return []
+        return {}
     text = tex_path.read_text()
     temporary_end = text.find(PERMANENT_PART_MARKER)
-    starts = list(_DAY_SECTION_RE.finditer(text, 0, temporary_end if temporary_end >= 0 else len(text)))
+    if temporary_end < 0:
+        print(f"warning: no {PERMANENT_PART_MARKER!r} in {tex_path}; temporary window not rolled")
+        return {}
+    starts = list(_DAY_SECTION_RE.finditer(text, 0, temporary_end))
     if len(starts) <= keep_days:
-        return []
+        return {}
+    if not recordings_dir.is_dir():
+        print(f"warning: {recordings_dir} not found (NAS not mounted?); temporary window not rolled this time")
+        return {}
+    permanent_dir = recordings_dir / PERMANENT_SUBDIR
+    outcome, permanent_sections = {}, []
+    for k, day in enumerate(starts[:-keep_days]):
+        day_end = starts[k + 1].start()
+        moved_blocks = []
+        for block, name in _record_blocks(text, day.end(), day_end):
+            archive = recordings_dir / f"{name}.sigmf"
+            results_dir = tex_path.parent / "gnss_sdr" / name
+            severity = recording_class(results_dir)
+            if severity in PERMANENT_CLASSES:
+                permanent_dir.mkdir(exist_ok=True)
+                if archive.exists():
+                    shutil.move(archive, permanent_dir / archive.name)
+                else:
+                    print(f"warning: {archive} not found; only its report block goes to the permanent part")
+                for path in results_dir.glob("*"):  # only the scintillation outputs are shown there
+                    if not path.name.startswith(("scintillation", "galileo_scintillation")) and path.is_file():
+                        path.unlink()
+                moved_blocks.append(_permanent_block(block))
+                outcome[name] = "moved"
+            else:
+                archive.unlink(missing_ok=True)
+                shutil.rmtree(results_dir, ignore_errors=True)
+                outcome[name] = "deleted"
+            print(f"{name} ({severity}): {outcome[name]}")
+        if moved_blocks:
+            permanent_sections.append("\n".join([day.group(0), ""] + moved_blocks))
     cut_from, cut_to = starts[0].start(), starts[-keep_days].start()
-    removed = text[cut_from:cut_to]
-    for name in sorted(set(re.findall(r"\\input\{gnss_sdr/([^/}]+)/", removed))):
-        shutil.rmtree(tex_path.parent / "gnss_sdr" / name, ignore_errors=True)
-    tex_path.write_text(text[:cut_from] + text[cut_to:])
+    text = text[:cut_from] + text[cut_to:]
+    if permanent_sections:
+        text = text.replace(NO_PERMANENT_RECORDING + "\n", "", 1)
+        end = text.rfind(r"\printbibliography")
+        end = end if end > text.find(PERMANENT_PART_MARKER) else text.rfind(r"\end{document}")
+        text = text[:end] + "\n\n".join(permanent_sections) + "\n" + text[end:]
+    tex_path.write_text(text)
     days = [m.group(1) for m in starts[:-keep_days]]
-    print(f"dropped {len(days)} recording day(s) older than the last {keep_days} from {tex_path}: {', '.join(days)}")
-    return days
+    print(f"rolled {len(days)} recording day(s) older than the last {keep_days} out of {tex_path}: {', '.join(days)}")
+    return outcome
 
 
 def calendar_tikz_block(year, month, day_counts):
