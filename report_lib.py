@@ -3,9 +3,10 @@
 compile the PDF.
 
 Each recording of a day is a \\subsection "RC<n>" (n = 0 for the day's first recording, 1 for the second) holding its
-metadata table and a \\subsubsection "Scintillation Indices" (the S4 / sigma_phi figures and severity class that
-scintillation_lib.py wrote, see scintillation_tex), followed by one \\subsection "RC<n>-sol<k>" per PVT solution derived from it (see
-session_subsection_tex), each \\input-ing the GNSS-SDR results that gnss_sdr_out2tex.py wrote for that solution.
+metadata table, a \\subsubsection "Scintillation Indices" (the S4 / sigma_phi figures and severity class that
+scintillation_lib.py wrote, see scintillation_tex) and one \\subsubsection "RC<n>-sol<k>" per PVT solution derived from
+it (see session_subsection_tex), each \\input-ing the GNSS-SDR results that gnss_sdr_out2tex.py wrote for that
+solution, whose receiver stages are numbered \\paragraphs (X.Y.Z.W).
 
 Used by update_report.py (after every recording, from systemd/x310-record.sh), by gnss_sdr_out2tex.py
 (tex_escape) and by send_whatsapp_msg.py (load_sessions, compile_report_pdf for the 15-day WhatsApp message).
@@ -104,8 +105,8 @@ def result_files(results_dir):
 
 
 def session_subsection_tex(session, record_number, tex_dir=Path("report")):
-    """Build one recording's '\\subsection{RC<n>}' (n = record_number - 1) with its metadata table, followed by one
-    '\\subsection{RC<n>-sol<k>}' per PVT solution with its GNSS-SDR results (result_files, written by
+    """Build one recording's '\\subsection{RC<n>}' (n = record_number - 1) with its metadata table, its
+    '\\subsubsection{Scintillation Indices}' and one '\\subsubsection{RC<n>-sol<k>}' per PVT solution with its GNSS-SDR results (result_files, written by
     gnss_sdr_out2tex.py after the recording was processed) when tex_dir has them."""
     g0 = session["channels"][0][1]["global"]
     cap0 = session["channels"][0][1]["captures"][0]
@@ -187,7 +188,7 @@ def session_subsection_tex(session, record_number, tex_dir=Path("report")):
         lines += ["", r"\textit{GNSS-SDR processing of this recording is not available.}"]
     label = record_label(record_number)
     for k, f in enumerate(results):
-        lines += ["", f"\\subsection{{{label}-sol{k}}}"]
+        lines += ["", f"\\subsubsection{{{label}-sol{k}}}"]
         if f.stem.endswith("_spp"):
             # results_spp.tex holds only its PVT: every other stage is that of the run's GNSS-SDR solution, just before
             lines.append(f"Computed by \\texttt{{gnss\\_spp\\_lib.py}} from the same GNSS-SDR run as {label}-sol{k - 1}, "

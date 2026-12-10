@@ -412,7 +412,9 @@ def scintillation_figure(satellites):
     """S4 (top row) and sigma_phi (bottom row) versus time, one column per band, one colour per satellite: solid
     where the window counts for the class, dotted where the satellite is below the elevation or C/N0 mask."""
     bands = list(dict.fromkeys(s["band"] for s in satellites))
-    fig, axes = plt.subplots(2, len(bands), figsize=(FIG_W, 3.8), squeeze=False, sharex=True)
+    # constrained layout: it makes room for the legends below the axes while keeping the subplots close together
+    fig, axes = plt.subplots(2, len(bands), figsize=(FIG_W, 4.2), squeeze=False, sharex=True, layout="constrained")
+    fig.get_layout_engine().set(w_pad=0.02, h_pad=0.02, wspace=0.02, hspace=0.02)
     for column, band in enumerate(bands):
         s4_axis, sigma_phi_axis = axes[0, column], axes[1, column]
         for satellite in (s for s in satellites if s["band"] == band):
@@ -433,10 +435,12 @@ def scintillation_figure(satellites):
             s4_axis.annotate(name, (1, threshold), xycoords=("axes fraction", "data"), xytext=(-2, 2),
                              textcoords="offset points", ha="right", fontsize=5, color="gray")
         s4_axis.set(title=band, ylabel="$S_4$", ylim=(0, max(0.6, s4_axis.get_ylim()[1])))
-        s4_axis.legend(fontsize=5, ncol=4, title="satellite", title_fontsize=5, loc="upper left")
         sigma_phi_axis.set(xlabel="time [s]", ylabel="$\\sigma_\\phi$ [rad]")
         sigma_phi_axis.set_ylim(bottom=0)
-    fig.tight_layout()
+        # below the column, outside the axes: inside them it hid the curves
+        handles, labels = s4_axis.get_legend_handles_labels()
+        sigma_phi_axis.legend(handles, labels, fontsize=5, ncol=3, title="satellite", title_fontsize=5,
+                              loc="upper center", bbox_to_anchor=(0.5, -0.24), frameon=False)
     return fig
 
 
@@ -454,15 +458,16 @@ def write_report(out, tex_root, tag, run_title, satellites):
         plt.close(fig)
         figure_reference = figure_path.relative_to(tex_root).as_posix()
         recording_class = run_class(satellites)
-        lines += [r"\begin{figure}[H]", r"  \centering", f"  \\includegraphics[width=\\linewidth]{{{figure_reference}}}",
+        # the class first: a run-in \paragraph heading is typeset with the text that follows it, after any [H] figure
+        lines += [f"Severity class of this run: \\textbf{{{recording_class or 'unknown'}}}"
+                  + ("" if recording_class else " (no satellite above the masks)") + ".",
+                  r"\begin{figure}[H]", r"  \centering", f"  \\includegraphics[width=\\linewidth]{{{figure_reference}}}",
                   f"  \\caption{{Scintillation indices of the {run_title} run versus time (centre of the 60-s window, "
                   f"stepped by 1~s): amplitude $S_4$ (top; dashed: the moderate and strong class thresholds) and "
                   f"phase $\\sigma_\\phi$ (bottom, relative to the band's phase reference satellite, ref., which has "
                   f"none). Solid: windows that count for the severity class (elevation $\\geq "
                   f"{ELEVATION_MASK_DEG:.0f}^\\circ$, C/N$_0 \\geq {CN0_MASK_DB_HZ:.0f}$~dB-Hz); dotted: masked.}}",
-                  r"\end{figure}",
-                  f"Severity class of this run: \\textbf{{{recording_class or 'unknown'}}}"
-                  + ("" if recording_class else " (no satellite above the masks)") + "."]
+                  r"\end{figure}"]
     tex_path.write_text("\n".join(lines) + "\n")
     return tex_path
 

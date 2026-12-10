@@ -1,7 +1,7 @@
 """Turn one recording's GNSS-SDR run (run_gnss_sdr.sh --report) into figures and tables for report/main.tex.
 
 One block of evidence per receiver stage, in the order of the report's "GNSS-SDR outputs" section, written to
-<out>/results.tex (\\input under the report's RCx-sol0 subsection of the recording) plus JPEG figures:
+<out>/results.tex (\\input under the report's RCx-sol0 subsubsection of the recording, one \\paragraph per stage) plus JPEG figures:
   1. Signal source        PSD + I/Q histogram per channel (from the raw recording); table of sample statistics
   2. Signal conditioner   table: recorded format/rate -> what gnss-sdr processes (format, rate, upsampling)
   3. Acquisition          delay-Doppler map of the strongest detection per band; table of attempts/detections
@@ -11,7 +11,7 @@ One block of evidence per receiver stage, in the order of the report's "GNSS-SDR
   7. PVT                  ENU scatter + time series about the surveyed antenna; table of position errors
 The PVT stage of results.tex holds only GNSS-SDR's own solution. When gnss_spp_lib.py also solves the run (a GPS
 L1 C/A + L5 or L2C run), its ionosphere-free solution goes to <out>/results_spp.tex: a PVT block alone (with the sky
-plot), \\input under the report's RCx-sol1 subsection, since every other stage is the run's, already in RCx-sol0.
+plot), \\input under the report's RCx-sol1 subsubsection, since every other stage is the run's, already in RCx-sol0.
 Every element is optional: a missing GNSS-SDR output becomes a "not produced" line instead of a LaTeX error, so
 the report always compiles and shows how far the receiver got.
 
@@ -136,15 +136,16 @@ def savefig(fig, out, name, tex):
 
 
 class Tex:
-    """Collects results.tex: one subsubsection per stage, with its figures and tables."""
+    """Collects results.tex: one \\paragraph per stage, with its figures and tables."""
 
     def __init__(self, root, name, tag=""):
         self.root, self.name, self.tag, self.lines = root, name, tag, []
 
     def para(self, title, text=""):
-        """One receiver stage: a \\subsubsection under the report's RCx-solN \\subsection (title without its final
-        dot)."""
-        self.lines += [f"\\subsubsection{{{title.rstrip('.')}}}", text, ""]
+        """One receiver stage: a numbered run-in \\paragraph under the report's RCx-solN \\subsubsection, its title
+        ending with a dot. Without text, \\mbox{} starts the paragraph, so that the heading is typeset before the
+        stage's first figure ([H]) rather than after it."""
+        self.lines += [f"\\paragraph{{{title.rstrip('.')}.}}" + ("" if text else "\\mbox{}"), text, ""]
 
     def text(self, text):
         self.lines += [text, ""]
@@ -796,9 +797,12 @@ def main():
     if args.pvt_only:
         text = results.read_text()
         # every stage before PVT as it is; headings of older runs carried the run's title, e.g.
-        # "Acquisition (Galileo E1 + E5a)", which the report's RCx-solN subsection now gives
+        # "Acquisition (Galileo E1 + E5a)", which the report's RCx-solN subsubsection now gives; older runs' stages were
+        # \subsubsections, now run-in \paragraphs ending with a dot
         text = re.sub(r"^(\\subsubsection\{[^}]*?) \([^()]*\)\}$", r"\1}", text, flags=re.MULTILINE)
-        tex.lines = [text[:text.index("\\subsubsection{PVT")].rstrip("\n"), ""]
+        text = re.sub(r"^\\subsubsection\{([^}]*?)\.?\}$", r"\\paragraph{\1.}", text, flags=re.MULTILINE)
+        text = re.sub(r"^(\\paragraph\{[^}]*\})\n\n", r"\1\\mbox{}\n\n", text, flags=re.MULTILINE)
+        tex.lines = [text[:text.index("\\paragraph{PVT")].rstrip("\n"), ""]
         obs_path = run_dir / "observables.mat"
         obs = load_observables(obs_path, sum(b[2] for b in bands)) if obs_path.exists() else None
     else:

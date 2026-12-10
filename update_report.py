@@ -2,9 +2,9 @@
 
 Called by systemd/x310-record.sh after every recording. For the given <name>.sigmf archive it:
   1. appends the recording to report/main.tex's "Temporary GNSS data" part: a \\section{Records on dd/mm/yyyy}
-     when it is the day's first recording, then a \\subsection{RC0/RC1} with its metadata table and, when
-     gnss_sdr_out2tex.py has written them, one \\subsection{RC<n>-sol<k>} per PVT solution with its GNSS-SDR
-     results (report/gnss_sdr/<name>/results*.tex);
+     when it is the day's first recording, then a \\subsection{RC0/RC1} with its metadata table, a
+     \\subsubsection{Scintillation Indices} and, when gnss_sdr_out2tex.py has written them, one
+     \\subsubsection{RC<n>-sol<k>} per PVT solution with its GNSS-SDR results (report/gnss_sdr/<name>/results*.tex);
   2. keeps only the last KEPT_RECORDING_DAYS (15) recording days in that part, deleting the older days' sections
      and their report/gnss_sdr/<name>/ results, so the PDF stays small enough for WhatsApp;
   3. refreshes the temporary recording calendar (opening that part) from the archives of --recordings-dir in those

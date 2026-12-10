@@ -50,6 +50,10 @@
 \renewcommand{\part}{\clearpage\old@part}
 \makeatother
 
+% number \paragraph too (X.Y.Z.W): the receiver stages and scintillation runs under each RCx subsubsection; the
+% \paragraph* of Part II sit directly under a \section and stay unnumbered (they would read 5.0.0.1)
+\setcounter{secnumdepth}{4}
+
 \title{Ionospheric Scintillation Monitoring with the USRP X310}
 \author[1]{Rubem Vasconcelos Pacelli}
 \affil[1]{Aeronautics Institute of Technology (ITA)}
@@ -296,7 +300,7 @@ where $A_{kl}(t)$ is the signal amplitude, $c_{kl}(t)$ and $d_{kl}(t)$ are the s
 \end{equation}
 with the short notations $A[n] = A(nT_s)$, $\tau[n] = \tau(nT_s)$, $\phi[n] = \phi(nT_s)$. The phase $\phi[n]$ also holds the instabilities of the X310's local oscillator, which is disciplined by an external 10~MHz reference. Ionospheric scintillation shows up as fast fluctuations of the amplitude $A[n]$ (amplitude scintillation) and of the phase $\phi[n]$ (phase scintillation).
 
-\paragraph{Phase and delay model.} The carrier phase and the signal delay can be decomposed into \cite{wendlerScintillationProcessingSoftware2016}
+\paragraph*{Phase and delay model.} The carrier phase and the signal delay can be decomposed into \cite{wendlerScintillationProcessingSoftware2016}
 \begin{align}
   \phi(t) &= \frac{2\pi}{\lambda_\mathrm{c}} \Big( r(t) + c\big(\tau^{\mathrm{clk,s}}(t) - \tau^{\mathrm{clk,r}}(t)\big) + \tau^{\mathrm{tro}}(t) - \tau^{\mathrm{ion}}(t) \Big) + \eta^\phi, \\
   \tau(t) &= \frac{1}{c} \Big( r(t) + c\big(\tau^{\mathrm{clk,s}}(t) - \tau^{\mathrm{clk,r}}(t)\big) + \tau^{\mathrm{tro}}(t) + \tau^{\mathrm{ion}}(t) \Big) + \eta^\tau,
@@ -323,20 +327,20 @@ The amplitude scintillation index is the standard deviation of the signal intens
 \end{equation}
 where $\rho[b]$ is the signal intensity of the $b$th 20-ms interval and $\mathrm{E}(\cdot)$ is the expectation, replaced, under ergodicity, by the time average over 60~s.
 
-\paragraph{Signal intensity.} Under scintillation, the loop errors are not negligible and the signal energy spreads over $I$ and $Q$, so both are used. The narrow-band and wide-band powers of the $b$th interval are \cite{vandierendonckIonosphericScintillationMonitoring1993,wendlerScintillationProcessingSoftware2016}
+\paragraph*{Signal intensity.} Under scintillation, the loop errors are not negligible and the signal energy spreads over $I$ and $Q$, so both are used. The narrow-band and wide-band powers of the $b$th interval are \cite{vandierendonckIonosphericScintillationMonitoring1993,wendlerScintillationProcessingSoftware2016}
 \begin{equation}
   P[b] = \Big(\sum_{m=1}^{M} I[m]\Big)^2 + \Big(\sum_{m=1}^{M} Q[m]\Big)^2, \qquad
   \tilde P[b] = \sum_{m=1}^{M} \big(I^2[m] + Q^2[m]\big),
 \end{equation}
 and their difference $\rho[b] = P[b] - \tilde P[b]$ is the raw signal intensity, whose expectation is proportional to $\bar A^2[b]$, without the noise-power offset that $\tilde P[b]$ alone would carry.
 
-\paragraph{Detrending.} The intensity also varies because of the satellite motion (antenna gain, path loss) and multipath, which are not scintillation. Therefore, $\rho[b]$ is filtered by a sixth-order Butterworth low-pass filter $h[b]$ with a 0.1~Hz cut-off frequency, and normalized by the result \cite{vandierendonckIonosphericScintillationMonitoring1993}:
+\paragraph*{Detrending.} The intensity also varies because of the satellite motion (antenna gain, path loss) and multipath, which are not scintillation. Therefore, $\rho[b]$ is filtered by a sixth-order Butterworth low-pass filter $h[b]$ with a 0.1~Hz cut-off frequency, and normalized by the result \cite{vandierendonckIonosphericScintillationMonitoring1993}:
 \begin{equation}
   \bar\rho[b] = h[b] * \rho[b], \qquad \rho_\mathrm{det}[b] = \frac{\rho[b]}{\bar\rho[b]}.
 \end{equation}
 $\rho_\mathrm{det}[b]$ replaces $\rho[b]$ in the $S_4$ estimate below.
 
-\paragraph{Ambient noise removal.} Even with a constant amplitude, the noise makes the estimated intensity fluctuate, which biases $S_4$ upwards. For a constant amplitude, this noise-induced index is \cite{wendlerScintillationProcessingSoftware2016}
+\paragraph*{Ambient noise removal.} Even with a constant amplitude, the noise makes the estimated intensity fluctuate, which biases $S_4$ upwards. For a constant amplitude, this noise-induced index is \cite{wendlerScintillationProcessingSoftware2016}
 \begin{equation}
   S_{4,N_0} = \sqrt{\frac{2}{M T_\mathrm{coh}\, C/N_0} \left(1 + \frac{1}{2(M-1)\, T_\mathrm{coh}\, C/N_0}\right)},
 \end{equation}
@@ -701,14 +705,14 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261022T190000Z/scintillation.tex}
 \input{gnss_sdr/x310_20261022T190000Z/scintillation_galileo.tex}
 
-\subsection{RC0-sol0}
+\subsubsection{RC0-sol0}
 \input{gnss_sdr/x310_20261022T190000Z/results.tex}
 
-\subsection{RC0-sol1}
+\subsubsection{RC0-sol1}
 Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC0-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
 \input{gnss_sdr/x310_20261022T190000Z/results_spp.tex}
 
-\subsection{RC0-sol2}
+\subsubsection{RC0-sol2}
 A further GNSS-SDR run of the same recording; its signal source is shown in RC0-sol0.
 \input{gnss_sdr/x310_20261022T190000Z/results_galileo.tex}
 
@@ -759,10 +763,10 @@ A further GNSS-SDR run of the same recording; its signal source is shown in RC0-
 Severity class of the recording (the highest of its runs, Table~\ref{tab:scintillation-classes}): \textbf{none}.
 \input{gnss_sdr/x310_20261022T193000Z/scintillation.tex}
 
-\subsection{RC1-sol0}
+\subsubsection{RC1-sol0}
 \input{gnss_sdr/x310_20261022T193000Z/results.tex}
 
-\subsection{RC1-sol1}
+\subsubsection{RC1-sol1}
 Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
 \input{gnss_sdr/x310_20261022T193000Z/results_spp.tex}
 
@@ -814,14 +818,14 @@ Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, w
 \subsubsection{Scintillation Indices}
 \textit{Scintillation indices of this recording are not available: scintillation\_lib.py needs the GNSS-SDR tracking dumps, which were not kept for this recording.}
 
-\subsection{RC0-sol0}
+\subsubsection{RC0-sol0}
 \input{gnss_sdr/x310_20261023T190000Z/results.tex}
 
-\subsection{RC0-sol1}
+\subsubsection{RC0-sol1}
 Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC0-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
 \input{gnss_sdr/x310_20261023T190000Z/results_spp.tex}
 
-\subsection{RC0-sol2}
+\subsubsection{RC0-sol2}
 A further GNSS-SDR run of the same recording; its signal source is shown in RC0-sol0.
 \input{gnss_sdr/x310_20261023T190000Z/results_galileo.tex}
 
@@ -871,10 +875,10 @@ A further GNSS-SDR run of the same recording; its signal source is shown in RC0-
 \subsubsection{Scintillation Indices}
 \textit{Scintillation indices of this recording are not available: scintillation\_lib.py needs the GNSS-SDR tracking dumps, which were not kept for this recording.}
 
-\subsection{RC1-sol0}
+\subsubsection{RC1-sol0}
 \input{gnss_sdr/x310_20261023T193310Z/results.tex}
 
-\subsection{RC1-sol1}
+\subsubsection{RC1-sol1}
 Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
 \input{gnss_sdr/x310_20261023T193310Z/results_spp.tex}
 
@@ -926,14 +930,14 @@ Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, w
 \subsubsection{Scintillation Indices}
 \textit{Scintillation indices of this recording are not available: scintillation\_lib.py needs the GNSS-SDR tracking dumps, which were not kept for this recording.}
 
-\subsection{RC0-sol0}
+\subsubsection{RC0-sol0}
 \input{gnss_sdr/x310_20261024T190000Z/results.tex}
 
-\subsection{RC0-sol1}
+\subsubsection{RC0-sol1}
 Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC0-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
 \input{gnss_sdr/x310_20261024T190000Z/results_spp.tex}
 
-\subsection{RC0-sol2}
+\subsubsection{RC0-sol2}
 A further GNSS-SDR run of the same recording; its signal source is shown in RC0-sol0.
 \input{gnss_sdr/x310_20261024T190000Z/results_galileo.tex}
 
@@ -983,10 +987,10 @@ A further GNSS-SDR run of the same recording; its signal source is shown in RC0-
 \subsubsection{Scintillation Indices}
 \textit{Scintillation indices of this recording are not available: scintillation\_lib.py needs the GNSS-SDR tracking dumps, which were not kept for this recording.}
 
-\subsection{RC1-sol0}
+\subsubsection{RC1-sol0}
 \input{gnss_sdr/x310_20261024T193000Z/results.tex}
 
-\subsection{RC1-sol1}
+\subsubsection{RC1-sol1}
 Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
 \input{gnss_sdr/x310_20261024T193000Z/results_spp.tex}
 
@@ -1038,14 +1042,14 @@ Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, w
 \subsubsection{Scintillation Indices}
 \textit{Scintillation indices of this recording are not available: scintillation\_lib.py needs the GNSS-SDR tracking dumps, which were not kept for this recording.}
 
-\subsection{RC0-sol0}
+\subsubsection{RC0-sol0}
 \input{gnss_sdr/x310_20261025T190000Z/results.tex}
 
-\subsection{RC0-sol1}
+\subsubsection{RC0-sol1}
 Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC0-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
 \input{gnss_sdr/x310_20261025T190000Z/results_spp.tex}
 
-\subsection{RC0-sol2}
+\subsubsection{RC0-sol2}
 A further GNSS-SDR run of the same recording; its signal source is shown in RC0-sol0.
 \input{gnss_sdr/x310_20261025T190000Z/results_galileo.tex}
 
@@ -1095,10 +1099,10 @@ A further GNSS-SDR run of the same recording; its signal source is shown in RC0-
 \subsubsection{Scintillation Indices}
 \textit{Scintillation indices of this recording are not available: scintillation\_lib.py needs the GNSS-SDR tracking dumps, which were not kept for this recording.}
 
-\subsection{RC1-sol0}
+\subsubsection{RC1-sol0}
 \input{gnss_sdr/x310_20261025T195201Z/results.tex}
 
-\subsection{RC1-sol1}
+\subsubsection{RC1-sol1}
 Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
 \input{gnss_sdr/x310_20261025T195201Z/results_spp.tex}
 
@@ -1150,14 +1154,14 @@ Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, w
 \subsubsection{Scintillation Indices}
 \textit{Scintillation indices of this recording are not available: scintillation\_lib.py needs the GNSS-SDR tracking dumps, which were not kept for this recording.}
 
-\subsection{RC0-sol0}
+\subsubsection{RC0-sol0}
 \input{gnss_sdr/x310_20261026T190001Z/results.tex}
 
-\subsection{RC0-sol1}
+\subsubsection{RC0-sol1}
 Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC0-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
 \input{gnss_sdr/x310_20261026T190001Z/results_spp.tex}
 
-\subsection{RC0-sol2}
+\subsubsection{RC0-sol2}
 A further GNSS-SDR run of the same recording; its signal source is shown in RC0-sol0.
 \input{gnss_sdr/x310_20261026T190001Z/results_galileo.tex}
 
@@ -1207,10 +1211,10 @@ A further GNSS-SDR run of the same recording; its signal source is shown in RC0-
 \subsubsection{Scintillation Indices}
 \textit{Scintillation indices of this recording are not available: scintillation\_lib.py needs the GNSS-SDR tracking dumps, which were not kept for this recording.}
 
-\subsection{RC1-sol0}
+\subsubsection{RC1-sol0}
 \input{gnss_sdr/x310_20261026T193001Z/results.tex}
 
-\subsection{RC1-sol1}
+\subsubsection{RC1-sol1}
 Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
 \input{gnss_sdr/x310_20261026T193001Z/results_spp.tex}
 
