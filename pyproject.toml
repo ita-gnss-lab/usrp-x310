@@ -4,13 +4,13 @@ version = "0.1.0"
 description = "USRP X310 + TwinRX I/Q recorder (UHD, SigMF output)"
 readme = "README.md"
 # Must match the system Python that python3-uhd (apt) is built for
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.14,<3.15"
 dependencies = [
     "h5py>=3.16.0",
     "loguru>=0.7.3",
-    # Keep ABI parity with the system numpy that python3-uhd was built against
     "matplotlib>=3.8",
-    "numpy>=1.26,<2",
+    # Keep ABI parity with the system numpy that python3-uhd was built against (2.3.5 on Ubuntu 26.04)
+    "numpy>=2.3",
     "scipy>=1.11",
     "sigmf>=1.13.0",
 ]

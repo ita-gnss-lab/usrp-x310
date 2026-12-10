@@ -11,7 +11,7 @@ See `instructions/` for more info
 
 ### One-time setup
 
-The UHD Python bindings come from apt (`python3-uhd`) and only work with the system Python 3.12, so the uv venv must use it with system site-packages:
+The UHD Python bindings come from apt (`python3-uhd`) and only work with the system Python (3.14 on Ubuntu 26.04), so the uv venv must use it with system site-packages:
 
 ```bash
 rm -rf .venv

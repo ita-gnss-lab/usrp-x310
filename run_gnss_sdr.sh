@@ -7,7 +7,7 @@
 #   ./run_gnss_sdr.sh [...] staging/<name>                 # a recording left as loose files, not bundled
 #
 #   The loose form (<dir>/<name>_ch{0,1}.sigmf-{meta,data}, e.g. when bundling into the .sigmf archive failed
-#   for lack of disk space) is read in place: nothing is extracted, so /tmp needs no free space.
+#   for lack of disk space) is read in place: nothing is extracted, so staging/ needs no free space.
 #
 #   --conf <file>       gnss-sdr config to run, e.g. l1ca8bits4msps_l5_8bits20msps.conf (the default: L1 at 4 MS/s + L5 at 20 MS/s)
 #                       or l1ca16bits4msps_l2c16bits4msps.conf (L1 + L2C, both at 4 MS/s). It must read the recording with either
@@ -29,7 +29,8 @@
 #      the config's sampling_frequency for it (e.g. l1ca8bits4msps_l5_8bits20msps.conf: ch0 at 4 MS/s, upsampled, ch1 at 20 MS/s). With a
 #      Multichannel_File_Signal_Source, a channel recorded k times slower than the config's rate (an integer k) is
 #      accepted too and upsampled k times (upsample_iq.py, zero-order hold), e.g. L1 4 -> 20 MS/s next to L5
-#   2. extracts the two .sigmf-data files (upsampled where needed) to a temporary directory in /tmp
+#   2. extracts the two .sigmf-data files (upsampled where needed) to a temporary directory in staging/ (on disk:
+#      an L1/L5 recording takes ~24 GB extracted, more than a RAM-backed /tmp holds)
 #   3. runs gnss-sdr with a copy of the config pointing at those files, with the source's item_type and each
 #      data type adapter set to that channel's format (ibyte/Ibyte_To_Complex or ishort/Ishort_To_Complex), inside
 #      gnss_sdr_output/<name>/, so its outputs (PVT/RINEX/KML/...) and logs stay per recording
@@ -114,7 +115,7 @@ if $multichannel && [[ "${datatype[0]}" != "${datatype[1]}" ]]; then
     exit 1
 fi
 
-# 2. extract only the data files (the metadata was just read straight from the archive) to /tmp, upsampling the
+# 2. extract only the data files (the metadata was just read straight from the archive) to staging/, upsampling the
 # channels that need it; loose files that need no upsampling are used where they are
 member() { echo "$name/${name}_ch$1.sigmf-data"; }
 # the size of channel $1's data file, in kB
@@ -128,9 +129,13 @@ for ch in 0 1; do
 done
 data=()
 if (( need_kb > 0 )); then
-    free_kb=$(df --output=avail -k /tmp | tail -1)
-    (( free_kb > need_kb )) || { echo "error: /tmp has $((free_kb / 1024 / 1024)) GB free, need $((need_kb / 1024 / 1024)) GB" >&2; exit 1; }
-    extract_dir="$(mktemp -d "/tmp/gnss_sdr_${name}.XXXXXX")"
+    # staging/ (the recorder's local scratch area, x310-record.sh's STAGING_DIR) rather than /tmp: on disk, and empty
+    # once the recording is bundled onto the NAS
+    extract_parent="$REPO_DIR/staging"
+    mkdir -p "$extract_parent"
+    free_kb=$(df --output=avail -k "$extract_parent" | tail -1)
+    (( free_kb > need_kb )) || { echo "error: $extract_parent has $((free_kb / 1024 / 1024)) GB free, need $((need_kb / 1024 / 1024)) GB" >&2; exit 1; }
+    extract_dir="$(mktemp -d "$extract_parent/gnss_sdr_${name}.XXXXXX")"
     # 4. delete the extracted files however the script ends (normal exit, error, Ctrl+C, kill)
     trap 'rm -rf "$extract_dir"; echo "removed $extract_dir"' EXIT
     trap '[[ -n ${gnss_pid:-} ]] && kill "$gnss_pid" 2>/dev/null; exit 130' INT TERM
