@@ -35,11 +35,19 @@ above ELEVATION_MASK_DEG with a 60-s C/N0 >= CN0_MASK_DB_HZ; a class is reached 
 threshold for PERSISTENCE_S consecutive seconds; the recording takes the highest class of any satellite and band.
 sigma_phi is reported, it does not decide the class.
 
-Output: a JSON file (default <first run dir>/scintillation.json) with the 60-s S4 / sigma_phi / C/N0 / elevation per
-band and satellite, and the class (null when no satellite could be classified); a summary is printed.
+Outputs, one set per GNSS-SDR run, in --out (default report/gnss_sdr/<name>, beside gnss_sdr_out2tex.py's):
+  - scintillation.json: per band and satellite, the 60-s S4 / sigma_phi / C/N0 / elevation, the sliding-window
+    curves, and the run's class (null when no satellite could be classified: unknown, never "none")
+  - scintillation.jpg: S4 and sigma_phi versus time, per band and satellite
+  - scintillation.tex: that figure and the run's class, \\input under the "Scintillation Indices" subsubsection of
+    the recording's RCx subsection (report_lib.session_subsection_tex, which also gives the recording's class)
+A further run of the same recording (--tag, e.g. galileo) writes scintillation_<tag>.json/.tex and
+<tag>_scintillation.jpg. A summary is printed. It needs the run's tracking dumps (trk_*.mat), which
+systemd/x310-record.sh deletes once the run is processed: run it before that.
 
-Example (a recording's GPS run, plus its Galileo run):
-  uv run scintillation_lib.py gnss_sdr_output/x310_20261022T190000Z gnss_sdr_output/x310_20261022T190000Z_galileo
+Examples (a recording's GPS run, then its Galileo run):
+  uv run scintillation_lib.py gnss_sdr_output/x310_20261022T190000Z
+  uv run scintillation_lib.py gnss_sdr_output/x310_20261022T190000Z_galileo --tag galileo
 """
 
 import argparse
@@ -50,7 +58,9 @@ from pathlib import Path
 import numpy as np
 from scipy.signal import butter, sosfiltfilt
 
-from gnss_sdr_out2tex import ANTENNA_LLH, BAND_LABEL, LOCK_OK, band_of_channel, bands_of, conf_values, load_mat
+from gnss_sdr_out2tex import (ANTENNA_LLH, BAND_LABEL, FIG_DPI, FIG_FORMAT, FIG_JPEG_QUALITY, FIG_W, LOCK_OK,
+                              band_of_channel, bands_of, conf_values, load_mat)
+import matplotlib.pyplot as plt  # noqa: E402 (after gnss_sdr_out2tex, which selects the Agg backend and the style)
 from gnss_spp_lib import enu_matrix, llh_to_ecef, load_lnav_ephemeris, load_observables, sat_position
 
 INTENSITY_PERIOD_S = 0.02  # M T_coh: 50 Hz signal intensity, never straddling a GPS L1 C/A data bit
@@ -75,10 +85,14 @@ ABS_P_COHERENT_TIME_S = {"1C": 1e-3}
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("run_dirs", type=Path, nargs="+",
-                        help="gnss_sdr_output/<name>[_<tag>] of the recording's run_gnss_sdr.sh --report runs")
+    parser.add_argument("run_dir", type=Path,
+                        help="gnss_sdr_output/<name>[_<tag>] of a run_gnss_sdr.sh --report run, with its tracking dumps")
+    parser.add_argument("--tag", default="", help="further run of the same recording (e.g. galileo): suffix of its "
+                        "outputs, as gnss_sdr_out2tex.py --tag (default: none, the recording's first run)")
     parser.add_argument("--out", type=Path, default=None,
-                        help="JSON output (default: <first run dir>/scintillation.json)")
+                        help="output directory (default: <tex root>/gnss_sdr/<name>)")
+    parser.add_argument("--tex-root", type=Path, default=Path("report"),
+                        help="directory main.tex is compiled in; the figure path in scintillation.tex is relative to it")
     return parser.parse_args()
 
 
@@ -279,8 +293,8 @@ def reference_satellites(phases, elevation):
     return references
 
 
-def sigma_phi_series(times, phase, reference_times, reference_phase, period):
-    """sigma_phi [rad] over the non-overlapping INDEX_WINDOW_S windows: [(window start [s], sigma_phi)]."""
+def sigma_phi_series(times, phase, reference_times, reference_phase, period, window_step):
+    """sigma_phi [rad] over the INDEX_WINDOW_S windows stepped by window_step: [(window start [s], sigma_phi)]."""
     common, own_index, reference_index = np.intersect1d(np.round(times / period).astype(np.int64),
                                                         np.round(reference_times / period).astype(np.int64),
                                                         return_indices=True)
@@ -303,7 +317,7 @@ def sigma_phi_series(times, phase, reference_times, reference_phase, period):
         residual = difference[start:stop] - np.polyval(polynomial, stretch_times)
         detrended[start:stop] = sosfiltfilt(sos, residual)
     series = []
-    for start in window_starts(common_times[0], common_times[-1] + period, INDEX_WINDOW_S):
+    for start in window_starts(common_times[0], common_times[-1] + period, window_step):
         in_window = np.isfinite(detrended) & (common_times >= start) & (common_times < start + INDEX_WINDOW_S)
         if in_window.sum() >= MIN_VALID_FRACTION * INDEX_WINDOW_S / period:
             series.append((float(start), float(np.std(detrended[in_window]))))
@@ -333,7 +347,8 @@ def class_rank(name):
 
 # ---------------------------------------------------------------------------------------------------- main
 def process_run(run_dir):
-    """[{band, PRN, windows: [{start_s, S4, sigma_phi_rad, CN0_dB_Hz, elevation_deg}], class, is_phase_reference}]"""
+    """(run title, [{band, satellite, windows: [{start_s, S4, sigma_phi_rad, CN0_dB_Hz, elevation_deg}],
+    curve: {time_s, S4, sigma_phi_rad, is_classified}, class, is_phase_reference, ...}]) of one GNSS-SDR run."""
     _, conf = conf_values(run_dir)
     bands = bands_of(conf)
     sample_rate = float(conf.get("GNSS-SDR.internal_fs_sps", 0))
@@ -341,6 +356,8 @@ def process_run(run_dir):
     elevation = elevation_function(run_dir, observables)
     phases = carrier_phases(observables, bands) if observables is not None else {}
     references = reference_satellites(phases, elevation) if phases else {}
+    constellation = "Galileo" if bands and bands[0][0] in GALILEO_BANDS else "GPS"
+    run_title = f"{constellation} " + " + ".join(BAND_LABEL[band] for band, _, _ in bands)
     results = []
     for (band, prn), dumps in sorted(load_tracking(run_dir).items()):
         intensity_data = signal_intensity(dumps, sample_rate)
@@ -349,42 +366,118 @@ def process_run(run_dir):
         coherent_time = ABS_P_COHERENT_TIME_S.get(band, intensity_data[3])
         # Galileo PRNs as E11, beside GPS PRN numbers
         label = f"E{prn:02d}" if band in GALILEO_BANDS else f"G{prn:02d}"
-        sigma_phi = {}
         reference = references.get(band)
-        if (band, prn) in phases and reference is not None and reference != prn:
-            sigma_phi = dict(sigma_phi_series(*phases[(band, prn)], *phases[(band, reference)], observables["period"]))
+        has_sigma_phi = (band, prn) in phases and reference is not None and reference != prn
+
+        def sigma_phi_by_start(step):
+            if not has_sigma_phi:
+                return {}
+            return dict(sigma_phi_series(*phases[(band, prn)], *phases[(band, reference)], observables["period"], step))
+
+        sigma_phi = sigma_phi_by_start(INDEX_WINDOW_S)
         windows = []
         for start, s4, cn0 in s4_series(intensity_data, coherent_time, INDEX_WINDOW_S):
             windows.append({"start_s": start, "S4": round(s4, 4),
                             "sigma_phi_rad": round(sigma_phi[start], 4) if start in sigma_phi else None,
                             "CN0_dB_Hz": round(cn0, 1), "elevation_deg": elevation(prn, start + INDEX_WINDOW_S / 2)})
-        # sliding windows for the class, masked by elevation and C/N0
-        sliding = []
+        # sliding windows: the curves, and the class from the windows above the elevation and C/N0 masks
+        sliding_sigma_phi = sigma_phi_by_start(SLIDING_STEP_S)
+        curve = {"time_s": [], "S4": [], "sigma_phi_rad": [], "is_classified": []}
         for start, s4, cn0 in s4_series(intensity_data, coherent_time, SLIDING_STEP_S):
             satellite_elevation = elevation(prn, start + INDEX_WINDOW_S / 2)
-            if satellite_elevation is not None and satellite_elevation >= ELEVATION_MASK_DEG \
-                    and cn0 >= CN0_MASK_DB_HZ:
-                sliding.append((start, s4))
-        results.append({"band": BAND_LABEL[band], "satellite": label, "windows": windows,
+            curve["time_s"].append(start + INDEX_WINDOW_S / 2)  # window centre
+            curve["S4"].append(round(s4, 4))
+            curve["sigma_phi_rad"].append(round(sliding_sigma_phi[start], 4) if start in sliding_sigma_phi else None)
+            curve["is_classified"].append(satellite_elevation is not None and satellite_elevation >= ELEVATION_MASK_DEG
+                                          and cn0 >= CN0_MASK_DB_HZ)
+        sliding = [(time - INDEX_WINDOW_S / 2, s4)
+                   for time, s4, is_classified in zip(curve["time_s"], curve["S4"], curve["is_classified"])
+                   if is_classified]
+        results.append({"band": BAND_LABEL[band], "satellite": label, "windows": windows, "curve": curve,
                         "output_period_ms": round(intensity_data[3] * 1e3, 1),
                         "outputs_per_block": int(intensity_data[4]),
                         "is_phase_reference": bool(reference == prn), "is_classified": bool(sliding),
                         "class": severity_class(sliding)})
-    return results
+    return run_title, results
+
+
+def run_class(satellites):
+    """Highest class of the classified satellites; None (unknown) when none could be classified (no tracking dumps,
+    or none above the masks), so that a recording is never deleted for lack of evidence."""
+    return max((s["class"] for s in satellites if s["is_classified"]), key=class_rank, default=None)
+
+
+# ---------------------------------------------------------------------------------------------------- report
+def scintillation_figure(satellites):
+    """S4 (top row) and sigma_phi (bottom row) versus time, one column per band, one colour per satellite: solid
+    where the window counts for the class, dotted where the satellite is below the elevation or C/N0 mask."""
+    bands = list(dict.fromkeys(s["band"] for s in satellites))
+    fig, axes = plt.subplots(2, len(bands), figsize=(FIG_W, 3.8), squeeze=False, sharex=True)
+    for column, band in enumerate(bands):
+        s4_axis, sigma_phi_axis = axes[0, column], axes[1, column]
+        for satellite in (s for s in satellites if s["band"] == band):
+            curve = satellite["curve"]
+            if not curve["time_s"]:
+                continue
+            times = np.asarray(curve["time_s"])
+            is_classified = np.asarray(curve["is_classified"])
+            sigma_phi = np.array([np.nan if v is None else v for v in curve["sigma_phi_rad"]])
+            label = satellite["satellite"] + (" (ref.)" if satellite["is_phase_reference"] else "")
+            line, = s4_axis.plot(times, np.where(is_classified, curve["S4"], np.nan), lw=0.8, label=label)
+            color = line.get_color()
+            s4_axis.plot(times, np.where(is_classified, np.nan, curve["S4"]), ":", lw=0.8, color=color)
+            sigma_phi_axis.plot(times, np.where(is_classified, sigma_phi, np.nan), lw=0.8, color=color)
+            sigma_phi_axis.plot(times, np.where(is_classified, np.nan, sigma_phi), ":", lw=0.8, color=color)
+        for name, threshold in SEVERITY_CLASSES[1:]:
+            s4_axis.axhline(threshold, ls="--", lw=0.6, color="gray")
+            s4_axis.annotate(name, (1, threshold), xycoords=("axes fraction", "data"), xytext=(-2, 2),
+                             textcoords="offset points", ha="right", fontsize=5, color="gray")
+        s4_axis.set(title=band, ylabel="$S_4$", ylim=(0, max(0.6, s4_axis.get_ylim()[1])))
+        s4_axis.legend(fontsize=5, ncol=4, title="satellite", title_fontsize=5, loc="upper left")
+        sigma_phi_axis.set(xlabel="time [s]", ylabel="$\\sigma_\\phi$ [rad]")
+        sigma_phi_axis.set_ylim(bottom=0)
+    fig.tight_layout()
+    return fig
+
+
+def write_report(out, tex_root, tag, run_title, satellites):
+    """scintillation[_<tag>].tex (the figure and the run's class) and its figure, in out."""
+    figure_path = out / (f"{tag}_scintillation.{FIG_FORMAT}" if tag else f"scintillation.{FIG_FORMAT}")
+    tex_path = out / (f"scintillation_{tag}.tex" if tag else "scintillation.tex")
+    lines = [f"\\paragraph{{{run_title}.}}"]
+    if not any(s["curve"]["time_s"] for s in satellites):
+        lines.append("\\textit{Not produced: no satellite tracked long enough for a 60-s index.}")
+    else:
+        fig = scintillation_figure(satellites)
+        fig.savefig(figure_path, dpi=FIG_DPI, pil_kwargs={"quality": FIG_JPEG_QUALITY, "optimize": True,
+                                                          "progressive": True})
+        plt.close(fig)
+        figure_reference = figure_path.relative_to(tex_root).as_posix()
+        recording_class = run_class(satellites)
+        lines += [r"\begin{figure}[H]", r"  \centering", f"  \\includegraphics[width=\\linewidth]{{{figure_reference}}}",
+                  f"  \\caption{{Scintillation indices of the {run_title} run versus time (centre of the 60-s window, "
+                  f"stepped by 1~s): amplitude $S_4$ (top; dashed: the moderate and strong class thresholds) and "
+                  f"phase $\\sigma_\\phi$ (bottom, relative to the band's phase reference satellite, ref., which has "
+                  f"none). Solid: windows that count for the severity class (elevation $\\geq "
+                  f"{ELEVATION_MASK_DEG:.0f}^\\circ$, C/N$_0 \\geq {CN0_MASK_DB_HZ:.0f}$~dB-Hz); dotted: masked.}}",
+                  r"\end{figure}",
+                  f"Severity class of this run: \\textbf{{{recording_class or 'unknown'}}}"
+                  + ("" if recording_class else " (no satellite above the masks)") + "."]
+    tex_path.write_text("\n".join(lines) + "\n")
+    return tex_path
 
 
 def main():
     args = parse_args()
-    satellites = []
-    for run_dir in args.run_dirs:
-        for result in process_run(run_dir):
-            result["run"] = run_dir.name
-            satellites.append(result)
-    # None (JSON null) when no satellite could be classified (no tracking dumps, or none above the masks): unknown,
-    # not "none", so that a recording is never deleted for lack of evidence
-    recording_class = max((s["class"] for s in satellites if s["is_classified"]), key=class_rank, default=None)
-    out = args.out or args.run_dirs[0] / "scintillation.json"
-    out.write_text(json.dumps({"class": recording_class, "satellites": satellites}, indent=1))
+    name = args.run_dir.name.removesuffix(f"_{args.tag}") if args.tag else args.run_dir.name
+    out = args.out or args.tex_root / "gnss_sdr" / name
+    out.mkdir(parents=True, exist_ok=True)
+    run_title, satellites = process_run(args.run_dir)
+    recording_class = run_class(satellites)
+    json_path = out / (f"scintillation_{args.tag}.json" if args.tag else "scintillation.json")
+    json_path.write_text(json.dumps({"run": args.run_dir.name, "title": run_title, "class": recording_class,
+                                     "satellites": satellites}, indent=1))
+    tex_path = write_report(out, args.tex_root, args.tag, run_title, satellites)
 
     print(f"{'band':7} {'sat':4} {'K':>2} {'class':9} 60-s windows: S4 / sigma_phi [rad] / C/N0 [dB-Hz] / elev [deg]")
     for s in satellites:
@@ -394,8 +487,8 @@ def main():
             for w in s["windows"])
         marks = (" (phase ref.)" if s["is_phase_reference"] else "") + ("" if s["is_classified"] else " (masked)")
         print(f"{s['band']:7} {s['satellite']:4} {s['outputs_per_block']:>2} {s['class']:9} {cells}{marks}")
-    print(f"recording class: {recording_class or 'unknown (no satellite above the masks with tracking dumps)'}"
-          f"  ->  wrote {out}")
+    print(f"run class: {recording_class or 'unknown (no satellite above the masks with tracking dumps)'}"
+          f"  ->  wrote {json_path}, {tex_path}")
 
 
 if __name__ == "__main__":

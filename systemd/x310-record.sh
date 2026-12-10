@@ -19,7 +19,8 @@
 #      staging and moved by move_to_nas on a later run.
 #   7. processes the new recording with GNSS-SDR (run_gnss_sdr.sh --report, with the profile's config, plus a second
 #      Galileo E1 + E5a run for the 1st recording) and turns every receiver stage's outputs into figures/tables in
-#      report/gnss_sdr/<name>/ (gnss_sdr_out2tex.py)
+#      report/gnss_sdr/<name>/ (gnss_sdr_out2tex.py), plus each run's S4 / sigma_phi curves and scintillation
+#      severity class (scintillation_lib.py)
 #   8. adds the recording (metadata table + those GNSS-SDR results) to report/main.tex and recompiles the PDF
 #      (update_report.py); the 15-day x310-report.service only sends that PDF by WhatsApp
 #   9. commits the report (report/main.tex, main.pdf, report/gnss_sdr/) and pushes it to GitHub (push_report)
@@ -90,6 +91,10 @@ process_recording() {
     "$UV_BIN" run gnss_sdr_out2tex.py "$REPO_DIR/gnss_sdr_output/$run" --recording "$archive" \
         --out "$REPORT_DIR/$name" --tex-root "$REPO_DIR/report" "${tex_args[@]}" \
         || { echo "warning: report figures of $run failed"; return 0; }
+    # before the tracking dumps it needs are deleted below
+    "$UV_BIN" run scintillation_lib.py "$REPO_DIR/gnss_sdr_output/$run" --out "$REPORT_DIR/$name" \
+        --tex-root "$REPO_DIR/report" "${tex_args[@]}" \
+        || echo "warning: scintillation indices of $run failed"
     find "$REPO_DIR/gnss_sdr_output/$run" -maxdepth 1 \( -name 'trk_*' -o -name 'tlm_*' -o -name 'acq_*.mat' \
         -o -name '*.dat' \) -delete
     echo "GNSS-SDR results of $run in $REPORT_DIR/$name"

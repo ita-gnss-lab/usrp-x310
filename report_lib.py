@@ -3,7 +3,8 @@
 compile the PDF.
 
 Each recording of a day is a \\subsection "RC<n>" (n = 0 for the day's first recording, 1 for the second) holding its
-metadata table, followed by one \\subsection "RC<n>-sol<k>" per PVT solution derived from it (see
+metadata table and a \\subsubsection "Scintillation Indices" (the S4 / sigma_phi figures and severity class that
+scintillation_lib.py wrote, see scintillation_tex), followed by one \\subsection "RC<n>-sol<k>" per PVT solution derived from it (see
 session_subsection_tex), each \\input-ing the GNSS-SDR results that gnss_sdr_out2tex.py wrote for that solution.
 
 Used by update_report.py (after every recording, from systemd/x310-record.sh), by gnss_sdr_out2tex.py
@@ -180,6 +181,7 @@ def session_subsection_tex(session, record_number, tex_dir=Path("report")):
         f"captured starting {cap0['core:datetime']}.}}",
         r"\end{table}",
     ]
+    lines += ["", *scintillation_tex(tex_dir / "gnss_sdr" / session["name"], tex_dir)]
     results = result_files(tex_dir / "gnss_sdr" / session["name"])
     if not results:
         lines += ["", r"\textit{GNSS-SDR processing of this recording is not available.}"]
@@ -195,6 +197,30 @@ def session_subsection_tex(session, record_number, tex_dir=Path("report")):
             lines.append(f"A further GNSS-SDR run of the same recording; its signal source is shown in {label}-sol0.")
         lines.append(f"\\input{{{f.relative_to(tex_dir).as_posix()}}}")
     return "\n".join(lines)
+
+
+def scintillation_files(results_dir):
+    """scintillation_lib.py's per-run outputs of one recording, the first run's first: [(tex, json)]."""
+    tex_files = sorted(results_dir.glob("scintillation*.tex"), key=lambda f: (f.stem != "scintillation", f.stem))
+    return [(f, f.with_suffix(".json")) for f in tex_files]
+
+
+def scintillation_tex(results_dir, tex_dir):
+    """The '\\subsubsection{Scintillation Indices}' of a recording's RCx subsection: the recording's severity class
+    (the highest of its runs, unknown when no run could be classified) and each run's S4 / sigma_phi figure."""
+    lines = [r"\subsubsection{Scintillation Indices}"]
+    files = scintillation_files(results_dir)
+    if not files:
+        return lines + [r"\textit{Scintillation indices of this recording are not available: scintillation\_lib.py "
+                        r"needs the GNSS-SDR tracking dumps, which were not kept for this recording.}"]
+    run_classes = [json.loads(j.read_text()).get("class") if j.exists() else None for _, j in files]
+    ranks = ["none", "moderate", "strong"]  # scintillation_lib.SEVERITY_CLASSES, weakest first
+    known = [c for c in run_classes if c in ranks]
+    recording_class = max(known, key=ranks.index) if known else "unknown"
+    lines.append(f"Severity class of the recording (the highest of its runs, Table~\\ref{{tab:scintillation-classes}}): "
+                 f"\\textbf{{{recording_class}}}.")
+    lines += [f"\\input{{{tex.relative_to(tex_dir).as_posix()}}}" for tex, _ in files]
+    return lines
 
 
 def record_label(record_number):
