@@ -1,7 +1,8 @@
 """Add one recording to the LaTeX report and recompile it, right after the recording (and its GNSS-SDR processing).
 
 Called by systemd/x310-record.sh after every recording. For the given <name>.sigmf archive it:
-  1. appends the recording to report/main.tex's "Temporary GNSS data" part: a \\section{Records on dd/mm/yyyy}
+  1. appends the recording to report/main.tex's "Temporary GNSS data" part: a \\section{Records on dd/mm/yyyy
+     (N with scintillation)} (N in bold, refreshed at every run)
      when it is the day's first recording, then a \\subsection{RC0/RC1} with its metadata table, a
      \\subsubsection{Scintillation Indices} and, when gnss_sdr_out2tex.py has written them, one
      \\subsubsection{RC<n>-sol<k>} per PVT solution with its GNSS-SDR results (report/gnss_sdr/<name>/results*.tex);
@@ -37,7 +38,7 @@ from pathlib import Path
 
 from report_lib import (KEPT_RECORDING_DAYS, PERMANENT_CALENDAR_CAPTION, PERMANENT_CALENDAR_LABEL,
                         TEMPORARY_CALENDAR_CAPTION, TEMPORARY_CALENDAR_LABEL, append_to_report, compile_report_pdf,
-                        load_sessions, rebuild_recordings, report_recordings, roll_temporary_window, tex_escape,
+                        load_sessions, rebuild_recordings, refresh_day_headings, report_recordings, roll_temporary_window, tex_escape,
                         update_calendar_table)
 
 
@@ -85,6 +86,7 @@ def main():
     for session in new:  # one at a time: each may start a new day section
         append_to_report([session], args.tex_path, sessions)
     roll_temporary_window(args.tex_path, args.recordings_dir)
+    refresh_day_headings(args.tex_path)  # "(N with scintillation)" of each day left in the window
     # after the roll: the temporary calendar shows the days left in the 15-day window, the permanent one the
     # recordings moved to the permanent part (each read from the report itself)
     temporary, permanent = report_recordings(args.tex_path)

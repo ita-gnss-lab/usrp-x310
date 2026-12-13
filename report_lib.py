@@ -329,14 +329,14 @@ def append_to_report(sessions, tex_path, all_sessions):
     if marker not in text:
         print(f"warning: no {marker!r} found in {tex_path}, skipping LaTeX report update")
         return
-    existing_days = re.findall(r"\\section\{Records on (\d{2}/\d{2}/\d{4})\}", text[:text.index(marker)])
+    existing_days = _DAY_SECTION_RE.findall(text, 0, text.index(marker))
     current_day = existing_days[-1] if existing_days else None
 
     blocks = []
     for s in sessions:
         date_str = s["datetime"].strftime("%d/%m/%Y")
         if date_str != current_day:
-            blocks.append(f"\\section{{Records on {date_str}}}")
+            blocks.append(day_heading(date_str))
             current_day = date_str
         blocks.append(session_subsection_tex(s, _day_ordinal(s, all_sessions), tex_path.parent))
 
@@ -346,7 +346,35 @@ def append_to_report(sessions, tex_path, all_sessions):
     print(f"appended {len(sessions)} recording(s) to {tex_path}")
 
 
-_DAY_SECTION_RE = re.compile(r"^\\section\{Records on (\d{2}/\d{2}/\d{4})\}$", re.MULTILINE)
+# a day's heading, with or without the count of scintillating recordings that refresh_day_headings appends
+_DAY_SECTION_RE = re.compile(r"^\\section\{Records on (\d{2}/\d{2}/\d{4})(?:\}| \\texorpdfstring.*\})$", re.MULTILINE)
+
+
+def day_heading(date_str, n_scintillating=None):
+    """'\\section{Records on dd/mm/yyyy}', with ' (N with scintillation)' in bold when n_scintillating is given (the
+    plain text version for the PDF bookmarks)."""
+    if n_scintillating is None:
+        return f"\\section{{Records on {date_str}}}"
+    count = f"({n_scintillating} with scintillation)"
+    return f"\\section{{Records on {date_str} \\texorpdfstring{{\\textbf{{{count}}}}}{{{count}}}}}"
+
+
+def refresh_day_headings(tex_path):
+    """Rewrite every day heading of tex_path's "Temporary GNSS data" part with that day's number of recordings
+    classified with moderate or strong scintillation (recording_class), e.g. after a recording or its scintillation
+    indices were added."""
+    text = tex_path.read_text()
+    temporary_end = text.find(PERMANENT_PART_MARKER)
+    temporary_end = temporary_end if temporary_end >= 0 else len(text)
+    days = list(_DAY_SECTION_RE.finditer(text, 0, temporary_end))
+    for k in reversed(range(len(days))):  # from the end, so the earlier headings' offsets stay valid
+        day = days[k]
+        day_end = days[k + 1].start() if k + 1 < len(days) else temporary_end
+        names = [name for _, name in _record_blocks(text, day.end(), day_end)]
+        n_scintillating = sum(recording_class(tex_path.parent / "gnss_sdr" / name) in PERMANENT_CLASSES
+                              for name in names)
+        text = text[:day.start()] + day_heading(day.group(1), n_scintillating) + text[day.end():]
+    tex_path.write_text(text)
 
 
 # a recording's block in the "Temporary GNSS data" part starts at its \subsection{RC<n>} (or, before the RC<n>
@@ -453,7 +481,7 @@ def roll_temporary_window(tex_path, recordings_dir, keep_days=KEPT_RECORDING_DAY
                 outcome[name] = "deleted"
             print(f"{name} ({severity}): {outcome[name]}")
         if moved_blocks:
-            permanent_sections.append("\n".join([day.group(0), ""] + moved_blocks))
+            permanent_sections.append("\n".join([day_heading(day.group(1)), ""] + moved_blocks))
     cut_from, cut_to = starts[0].start(), starts[-keep_days].start()
     text = text[:cut_from] + text[cut_to:]
     if permanent_sections:
