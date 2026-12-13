@@ -11,9 +11,9 @@ Called by systemd/x310-record.sh after every recording. For the given <name>.sig
      and its metadata + scintillation indices to the "Permanent scintillating data" part; no scintillation or
      unknown (no scintillation result), its archive is DELETED from --recordings-dir, with its report results.
      Nothing is rolled while --recordings-dir is missing (NAS not mounted);
-  3. refreshes the temporary recording calendar (opening that part) from the archives of --recordings-dir in those
-     15 days, and the permanent recording calendar (opening the "Permanent scintillating data" part) from the
-     archives of <--recordings-dir>/scint_corrupted;
+  3. refreshes, after that roll, the temporary recording calendar (opening that part) with the recording days left
+     in the 15-day window, and the permanent recording calendar (opening the "Permanent scintillating data" part)
+     with the recordings moved to that part, both read from the report itself (report_lib.report_recordings);
   4. compiles the report (pdflatex, biber, pdflatex) into report/main.pdf.
 A recording already in the report is not added twice (step 1 is skipped, steps 2-4 still run). The periodic
 WhatsApp message (send_whatsapp_msg.py) then only sends the compiled PDF.
@@ -35,9 +35,10 @@ Examples:
 import argparse
 from pathlib import Path
 
-from report_lib import (KEPT_RECORDING_DAYS, PERMANENT_CALENDAR_CAPTION, PERMANENT_CALENDAR_LABEL, PERMANENT_SUBDIR,
+from report_lib import (KEPT_RECORDING_DAYS, PERMANENT_CALENDAR_CAPTION, PERMANENT_CALENDAR_LABEL,
                         TEMPORARY_CALENDAR_CAPTION, TEMPORARY_CALENDAR_LABEL, append_to_report, compile_report_pdf,
-                        load_sessions, rebuild_recordings, roll_temporary_window, tex_escape, update_calendar_table)
+                        load_sessions, rebuild_recordings, report_recordings, roll_temporary_window, tex_escape,
+                        update_calendar_table)
 
 
 def parse_args():
@@ -84,11 +85,10 @@ def main():
     for session in new:  # one at a time: each may start a new day section
         append_to_report([session], args.tex_path, sessions)
     roll_temporary_window(args.tex_path, args.recordings_dir)
-    recent_days = sorted({s["datetime"].date() for s in sessions})[-KEPT_RECORDING_DAYS:]
-    update_calendar_table(args.tex_path, [s for s in sessions if s["datetime"].date() in recent_days],
-                          TEMPORARY_CALENDAR_CAPTION, TEMPORARY_CALENDAR_LABEL)
-    permanent_dir = args.recordings_dir / PERMANENT_SUBDIR
-    permanent = load_sessions(permanent_dir) if permanent_dir.is_dir() else []
+    # after the roll: the temporary calendar shows the days left in the 15-day window, the permanent one the
+    # recordings moved to the permanent part (each read from the report itself)
+    temporary, permanent = report_recordings(args.tex_path)
+    update_calendar_table(args.tex_path, temporary, TEMPORARY_CALENDAR_CAPTION, TEMPORARY_CALENDAR_LABEL)
     update_calendar_table(args.tex_path, permanent, PERMANENT_CALENDAR_CAPTION, PERMANENT_CALENDAR_LABEL)
     print(f"compiled {compile_report_pdf(args.tex_path)}")
 

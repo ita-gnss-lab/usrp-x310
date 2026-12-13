@@ -399,7 +399,7 @@ Thus, only the recordings with moderate or strong scintillation are kept: they a
 
 This part holds the recordings of the last 15 recording days (days with at least one recording), with all the outputs derived from them so far. This data is temporary: when a recording day leaves the 15-day window, its recordings with moderate or strong scintillation (Section~\ref{sec:scintillation-classes}) are moved to the permanent storage (Part~\ref{part:permanent}), and the others are deleted. Older days are kept in the repository history.
 
-Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when recordings were made. The color of each day indicates how many recordings were made on that day: \textcolor{green}{green} means 2 recordings, \textcolor{blue}{blue} means 1 recording, and no color means no recording was made.
+Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when recordings were made.
 
 \begin{table}[H]
   \centering
@@ -411,47 +411,29 @@ Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when rec
         week list,
         month label above centered,
         day xshift = 0.6cm,
-        day headings=orange,
+        day headings=gray,
         day letter headings,
         execute before day scope={%
           \ifdate{equals=2026-10-08}{%
-            \tikzset{every day/.append style={fill=blue!40, text=blue, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=blue!40, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
           \ifdate{equals=2026-10-13}{%
-            \tikzset{every day/.append style={fill=green!40, text=blue, shape=rectangle, inner sep=2pt}}%
-          }{}%
-          \ifdate{equals=2026-10-14}{%
-            \tikzset{every day/.append style={fill=green!40, text=blue, shape=rectangle, inner sep=2pt}}%
-          }{}%
-          \ifdate{equals=2026-10-15}{%
-            \tikzset{every day/.append style={fill=green!40, text=blue, shape=rectangle, inner sep=2pt}}%
-          }{}%
-          \ifdate{equals=2026-10-16}{%
-            \tikzset{every day/.append style={fill=green!40, text=blue, shape=rectangle, inner sep=2pt}}%
-          }{}%
-          \ifdate{equals=2026-10-19}{%
-            \tikzset{every day/.append style={fill=green!40, text=blue, shape=rectangle, inner sep=2pt}}%
-          }{}%
-          \ifdate{equals=2026-10-20}{%
-            \tikzset{every day/.append style={fill=green!40, text=blue, shape=rectangle, inner sep=2pt}}%
-          }{}%
-          \ifdate{equals=2026-10-21}{%
-            \tikzset{every day/.append style={fill=green!40, text=blue, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!40, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
           \ifdate{equals=2026-10-22}{%
-            \tikzset{every day/.append style={fill=green!40, text=blue, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!40, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
           \ifdate{equals=2026-10-23}{%
-            \tikzset{every day/.append style={fill=green!40, text=blue, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!40, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
           \ifdate{equals=2026-10-24}{%
-            \tikzset{every day/.append style={fill=green!40, text=blue, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!40, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
           \ifdate{equals=2026-10-25}{%
-            \tikzset{every day/.append style={fill=green!40, text=blue, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!40, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
           \ifdate{equals=2026-10-26}{%
-            \tikzset{every day/.append style={fill=green!40, text=blue, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!40, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
         },
         execute after day scope={%
@@ -459,24 +441,6 @@ Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when rec
             \tikzset{every day/.style={anchor=base east}}%
           }{}%
           \ifdate{equals=2026-10-13}{%
-            \tikzset{every day/.style={anchor=base east}}%
-          }{}%
-          \ifdate{equals=2026-10-14}{%
-            \tikzset{every day/.style={anchor=base east}}%
-          }{}%
-          \ifdate{equals=2026-10-15}{%
-            \tikzset{every day/.style={anchor=base east}}%
-          }{}%
-          \ifdate{equals=2026-10-16}{%
-            \tikzset{every day/.style={anchor=base east}}%
-          }{}%
-          \ifdate{equals=2026-10-19}{%
-            \tikzset{every day/.style={anchor=base east}}%
-          }{}%
-          \ifdate{equals=2026-10-20}{%
-            \tikzset{every day/.style={anchor=base east}}%
-          }{}%
-          \ifdate{equals=2026-10-21}{%
             \tikzset{every day/.style={anchor=base east}}%
           }{}%
           \ifdate{equals=2026-10-22}{%
@@ -505,7 +469,7 @@ Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when rec
   % PLACEHOLDER
   \\[2ex]
   \end{tabular}
-  \caption{Temporary recording calendar.}
+  \caption{Temporary recording calendar. Day colors: \colorbox{blue!40}{1 recording} and \colorbox{green!40}{2 recordings} without scintillation; \colorbox{orange!40}{1 recording} and \colorbox{red!40}{2 recordings} with moderate or strong scintillation (Section~\ref{sec:scintillation-classes}); no color, no recording.}
   \label{tab:temporary-calendar}
 \end{table}
 
@@ -1219,14 +1183,14 @@ Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, w
 
 This part holds the recordings classified with moderate or strong scintillation (Section~\ref{sec:scintillation-classes}), which are kept in the permanent NAS storage. To keep the report small enough to be shared, each recording is shown with its metadata and its scintillation outputs only; the full GNSS-SDR outputs are shown while the recording is in Part~\ref{part:temporary}.
 
-Table~\ref{tab:permanent-calendar} shows the days of the permanently stored recordings, with the same colors as the temporary calendar: \textcolor{green}{green} means 2 recordings, \textcolor{blue}{blue} means 1 recording, and no color means no recording was stored.
+Table~\ref{tab:permanent-calendar} shows the days of the permanently stored recordings.
 
 \begin{table}[H]
   \centering
   \begin{tabular}{ccc}
   \multicolumn{3}{c}{\textit{No recording stored yet.}} \\[2ex]
   \end{tabular}
-  \caption{Permanent recording calendar.}
+  \caption{Permanent recording calendar. Day colors: \colorbox{blue!40}{1 recording} and \colorbox{green!40}{2 recordings} without scintillation; \colorbox{orange!40}{1 recording} and \colorbox{red!40}{2 recordings} with moderate or strong scintillation (Section~\ref{sec:scintillation-classes}); no color, no recording.}
   \label{tab:permanent-calendar}
 \end{table}
 

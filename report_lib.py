@@ -467,20 +467,33 @@ def roll_temporary_window(tex_path, recordings_dir, keep_days=KEPT_RECORDING_DAY
     return outcome
 
 
-def calendar_tikz_block(year, month, day_counts):
-    """Build one calendar-month \\tikzpicture, matching the hand-written original's style:
-    a day is filled green if 2 recordings happened that day, blue if 1, left uncolored
-    if 0. day_counts: {date: count}, only entries for this (year, month) are used."""
+# a calendar day's fill, by its recordings: (scintillating recordings, recordings) -> colour; see CALENDAR_LEGEND
+def day_color(n_scintillating, n_recordings):
+    if n_scintillating >= 2:
+        return "red"
+    if n_scintillating == 1:
+        return "orange"
+    return "green" if n_recordings >= 2 else "blue"
+
+
+CALENDAR_LEGEND = (r"Day colors: \colorbox{blue!40}{1 recording} and \colorbox{green!40}{2 recordings} without "
+                   r"scintillation; \colorbox{orange!40}{1 recording} and \colorbox{red!40}{2 recordings} with moderate or "
+                   r"strong scintillation (Section~\ref{sec:scintillation-classes}); no color, no recording.")
+
+
+def calendar_tikz_block(year, month, day_colors):
+    """Build one calendar-month \\tikzpicture, matching the hand-written original's style: each day of day_colors
+    ({date: colour}, only entries for this (year, month) are used) filled with its colour, the others left
+    uncolored."""
     month_str = f"{year:04d}-{month:02d}"
-    highlighted = sorted(d for d, c in day_counts.items()
-                          if d.year == year and d.month == month and c > 0)
+    highlighted = sorted(d for d in day_colors if d.year == year and d.month == month)
 
     fill_lines, anchor_lines = [], []
     for day in highlighted:
-        color = "green" if day_counts[day] >= 2 else "blue"
+        color = day_colors[day]
         fill_lines.append(
             f"          \\ifdate{{equals={day.isoformat()}}}{{%\n"
-            f"            \\tikzset{{every day/.append style={{fill={color}!40, text=blue, "
+            f"            \\tikzset{{every day/.append style={{fill={color}!40, text=black, "
             f"shape=rectangle, inner sep=2pt}}}}%\n"
             f"          }}{{}}%"
         )
@@ -498,7 +511,7 @@ def calendar_tikz_block(year, month, day_counts):
         r"        week list,",
         r"        month label above centered,",
         r"        day xshift = 0.6cm,",
-        r"        day headings=orange,",
+        r"        day headings=gray,",  # not orange: orange days are the scintillating ones
         r"        day letter headings,",
         r"        execute before day scope={%",
         *fill_lines,
@@ -524,13 +537,17 @@ def calendar_table_tex(sessions, caption, label):
     """Build the whole calendar table: one \\tikzpicture per (year, month) that has at
     least one recording, 3 per row (matching the hand-written original's ccc layout),
     padding any trailing empty cells with '% PLACEHOLDER' like the original did. Without any session, a one-line
-    note with the same caption, so that the next update still finds the table."""
-    day_counts = defaultdict(int)
+    note with the same caption, so that the next update still finds the table. The caption starts with caption
+    (what update_calendar_table finds the table by), followed by CALENDAR_LEGEND. A session counts as scintillating
+    when its "is_scintillating" is true (report_recordings)."""
+    day_counts, day_scintillating = defaultdict(int), defaultdict(int)
     for s in sessions:
         day_counts[s["datetime"].date()] += 1
+        day_scintillating[s["datetime"].date()] += bool(s.get("is_scintillating"))
+    day_colors = {day: day_color(day_scintillating[day], count) for day, count in day_counts.items()}
 
-    months = sorted({(d.year, d.month) for d in day_counts})
-    blocks = [calendar_tikz_block(year, month, day_counts) for year, month in months]
+    months = sorted({(d.year, d.month) for d in day_colors})
+    blocks = [calendar_tikz_block(year, month, day_colors) for year, month in months]
 
     rows = []
     for i in range(0, len(blocks), 3):
@@ -548,10 +565,30 @@ def calendar_table_tex(sessions, caption, label):
         "\n".join(rows),
         r"  \end{tabular}",
         # the colours are explained in the text above the table, which refers to it by this label
-        f"  \\caption{{{caption}}}",
+        f"  \\caption{{{caption} {CALENDAR_LEGEND}}}",
         f"  \\label{{{label}}}",
         r"\end{table}",
     ])
+
+
+_RECORD_CAPTION_RE = re.compile(r"Metadata for recording \\texttt\{([^}]+)\}, captured starting ([0-9T:.\-]+)Z?\.")
+
+
+def report_recordings(tex_path):
+    """The recordings shown in tex_path, as ({"name", "datetime", "is_scintillating"} of the temporary part, ... of the
+    permanent part), read from their metadata tables' captions: what the calendars show, whatever else the
+    recordings directory holds (recordings never added to the report, tests) and whether the NAS is mounted.
+    is_scintillating: moderate or strong class (recording_class of its gnss_sdr/<name>/ results)."""
+    text = tex_path.read_text()
+    marker = text.find(PERMANENT_PART_MARKER)
+    marker = marker if marker >= 0 else len(text)
+    temporary, permanent = [], []
+    for match in _RECORD_CAPTION_RE.finditer(text):
+        name = match.group(1).replace(r"\_", "_")
+        recording = {"name": name, "datetime": datetime.fromisoformat(match.group(2) + "+00:00"),
+                     "is_scintillating": recording_class(tex_path.parent / "gnss_sdr" / name) in PERMANENT_CLASSES}
+        (temporary if match.start() < marker else permanent).append(recording)
+    return temporary, permanent
 
 
 def update_calendar_table(tex_path, sessions, caption, label):
