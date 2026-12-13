@@ -3,6 +3,7 @@ name = "usrp-x310"
 version = "0.1.0"
 description = "USRP X310 + TwinRX I/Q recorder (UHD, SigMF output)"
 readme = "README.md"
+license = "MIT"
 # Must match the system Python that python3-uhd (apt) is built for
 requires-python = ">=3.14,<3.15"
 dependencies = [
