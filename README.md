@@ -1,5 +1,7 @@
 # Ionospheric Scintillation Monitoring with the USRP X310
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25143128.svg)](https://doi.org/10.5281/zenodo.25143128)
+
 An automated station that records raw GNSS signals with an Ettus **USRP X310 + TwinRX** in São José dos Campos, SP, Brazil, at the GPS/GNSS Laboratory of the Aeronautics Institute of Technology (ITA). The station is close to the southern crest of the equatorial ionization anomaly.
 
 Every evening, in the post-sunset hours when equatorial plasma bubbles cause scintillation, the station records 5-minute raw I/Q snapshots of several GNSS bands. It processes them with the [GNSS-SDR](https://gnss-sdr.org) software receiver, computes the amplitude ($S_4$) and phase ($\sigma_\phi$) scintillation indices, and keeps the raw data permanently only when it shows moderate or strong scintillation. A LaTeX report ([`report/main.pdf`](report/main.pdf)) is updated after every recording, and is sent by WhatsApp every 15 days if the 15-day window holds scintillation.
@@ -132,13 +134,17 @@ If you use this software or its data, please cite:
 
 ```bibtex
 @software{pacelli2026usrpx310,
-  author  = {Pacelli, Rubem Vasconcelos},
-  title   = {Ionospheric Scintillation Monitoring with the {USRP X310}},
-  year    = {2026},
-  url     = {https://github.com/ita-gnss-lab/usrp-x310},
-  license = {MIT}
+  author    = {Pacelli, Rubem Vasconcelos},
+  title     = {Ionospheric Scintillation Monitoring with the {USRP X310}},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25143128},
+  url       = {https://github.com/ita-gnss-lab/usrp-x310},
+  license   = {MIT}
 }
 ```
+
+The DOI [10.5281/zenodo.25143128](https://doi.org/10.5281/zenodo.25143128) covers all versions and always resolves to the latest one. To cite a specific version, use its own DOI from the [Zenodo record](https://doi.org/10.5281/zenodo.25143128) (v1.0.0: [10.5281/zenodo.25143129](https://doi.org/10.5281/zenodo.25143129)).
 
 ## License
 
