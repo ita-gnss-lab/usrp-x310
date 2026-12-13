@@ -14,7 +14,10 @@ a state file, defaulting to 15 days back on first run), and:
      the recording service, not here: after every recording, systemd/x310-record.sh processes it with GNSS-SDR
      and runs update_report.py, which appends the recording (metadata table + GNSS-SDR results) to --tex-path
      and recompiles it. This script only recompiles when the PDF is missing or older than --tex-path.
-Both sends (and the marker advance) are skipped on --dry-run.
+Nothing is sent (and the marker is not advanced, so the next report still covers this period) unless at least one
+recording of the report's 15-day window (its "Temporary GNSS data" part) is classified with moderate or strong
+scintillation (scintillation_lib.py); --force sends anyway. Both sends (and the marker advance) are skipped on
+--dry-run.
 
 The recordings' metadata and the PDF compilation come from report_lib.py.
 
@@ -39,7 +42,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from report_lib import compile_report_pdf, load_sessions
+from report_lib import compile_report_pdf, load_sessions, recording_class, report_recordings
 
 DEFAULT_LOOKBACK_DAYS = 15
 # OpenWA's body-size limit (default 25 MB) caps base64 payloads to roughly 18 MB of actual file content
@@ -111,6 +114,8 @@ def parse_args():
     p.add_argument("--since", default=None,
                    help="ISO datetime to report from instead of the stored marker (for manual runs)")
     p.add_argument("--dry-run", action="store_true", help="print the report but don't send it or advance the marker")
+    p.add_argument("--force", action="store_true",
+                   help="send even if no recording of the 15-day window shows scintillation")
     p.add_argument("--tex-path", type=Path, default=Path("report/main.tex"),
                    help="LaTeX report whose PDF is sent (default: report/main.tex)")
     return p.parse_args()
@@ -179,7 +184,17 @@ def main():
     sessions = load_sessions(args.out_dir)
     selected = [s for s in sessions if s["datetime"] > cutoff]
     body = summarize(selected, cutoff, now)
+    # the report is only worth sending when the 15-day window holds scintillation
+    window, _ = report_recordings(args.tex_path)
+    scintillating = [r for r in window if r["is_scintillating"]]
+    if scintillating:
+        body += "\n\nrecordings with scintillation in the 15-day window:\n" + "\n".join(
+            f"  {r['name']}: {recording_class(args.tex_path.parent / 'gnss_sdr' / r['name'])}" for r in scintillating)
     print(body)
+    if not scintillating and not args.force:
+        print(f"no recording of the 15-day window ({len(window)} recording(s)) shows scintillation: nothing sent, "
+              "last-report marker kept (use --force to send anyway)")
+        return
 
     if args.dry_run:
         print("--dry-run: not sending, not advancing the last-report marker")
