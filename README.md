@@ -1,51 +1,145 @@
-# USRP X310 + TwinRX Configuration
+# Ionospheric Scintillation Monitoring with the USRP X310
 
-Short guide for configuring a **USRP X310 with TwinRX** on Ubuntu and MATLAB.
+An automated station that records raw GNSS signals with an Ettus **USRP X310 + TwinRX** in São José dos Campos, SP, Brazil, at the GPS/GNSS Laboratory of the Aeronautics Institute of Technology (ITA). The station is close to the southern crest of the equatorial ionization anomaly.
 
-See `instructions/` for more info
+Every evening, in the post-sunset hours when equatorial plasma bubbles cause scintillation, the station records 5-minute raw I/Q snapshots of several GNSS bands. It processes them with the [GNSS-SDR](https://gnss-sdr.org) software receiver, computes the amplitude ($S_4$) and phase ($\sigma_\phi$) scintillation indices, and keeps the raw data permanently only when it shows moderate or strong scintillation. A LaTeX report ([`report/main.pdf`](report/main.pdf)) is updated after every recording, and is sent by WhatsApp every 15 days if the 15-day window holds scintillation.
 
+## Station architecture
 
-## Recording I/Q samples (Python + UHD)
-
-`x310usrp_record.py` streams the TwinRX channels straight to disk as [SigMF](https://sigmf.org) recordings. Defaults: GPS L1 on RX0 at 4 MS/s, GPS L5 on RX1 at 20 MS/s, 25 dB gain on both, external 10 MHz reference.
-
-### One-time setup
-
-The UHD Python bindings come from apt (`python3-uhd`) and only work with the system Python (3.14 on Ubuntu 26.04), so the uv venv must use it with system site-packages:
-
-```bash
-rm -rf .venv
-uv venv --python /usr/bin/python3 --system-site-packages
-uv sync
+```mermaid
+flowchart LR
+    ant[GNSS antenna<br/>surveyed position] --> x310[USRP X310<br/>2x TwinRX]
+    ref[10 MHz reference] --> x310
+    x310 -- "1 GbE, 192.168.10.2" --> host[Linux host]
+    host -- "staging/ (local disk)" --> nas[(NAS<br/>recordings/)]
+    nas --> gnss[GNSS-SDR<br/>acquisition to PVT]
+    gnss --> scint[S4 / sigma_phi<br/>severity class]
+    scint --> report[LaTeX report<br/>report/main.pdf]
+    report -- "every 15 days,<br/>if scintillation" --> wa[WhatsApp<br/>OpenWA gateway]
+    scint -- "moderate / strong" --> perm[(NAS<br/>recordings/scint_corrupted)]
 ```
 
-### Record
+**Hardware.** One GNSS antenna feeds the two TwinRX channels of the X310 (RX0 and RX1), which is disciplined by an external 10 MHz reference. The X310 is connected to the host over 1 Gigabit Ethernet, and the recordings are stored on a NAS mounted at `/mnt/nas`, which `recordings/` links to.
 
+**Daily routine** ([`systemd/x310-record.sh`](systemd/x310-record.sh), started every 15 min between 21:00 and 23:00 local time):
+
+1. Checks that the USRP answers (`uhd_find_devices`), and makes at most two 5-min recordings a day, at least 30 min apart:
+
+   | Recording | Channel 0 | Channel 1 | Format | GNSS-SDR runs |
+   |---|---|---|---|---|
+   | RC0 | GPS L1 C/A, 4 MS/s | GPS L5, 20 MS/s | 8-bit (`ci8`) | GPS L1 C/A + L5, Galileo E1 + E5a |
+   | RC1 | GPS L1 C/A, 4 MS/s | GPS L2C, 4 MS/s | 16-bit (`ci16_le`) | GPS L1 C/A + L2C |
+
+2. Records to the local `staging/` folder, then packs the two channels into one [SigMF](https://sigmf.org) archive (`<name>.sigmf`) on the NAS.
+3. Processes the recording with GNSS-SDR ([`run_gnss_sdr.sh`](run_gnss_sdr.sh)) and turns every receiver stage into figures and tables ([`gnss_sdr_out2tex.py`](gnss_sdr_out2tex.py)). It also computes a dual-frequency ionosphere-free position ([`gnss_spp_lib.py`](gnss_spp_lib.py)) and the scintillation indices ([`scintillation_lib.py`](scintillation_lib.py)).
+4. Adds the recording to the report and recompiles it ([`update_report.py`](update_report.py)), then commits and pushes the report.
+
+**Scintillation classes.** $S_4$ is computed over a sliding 60-s window, for satellites above 30° elevation with C/N₀ ≥ 37 dB-Hz. A recording is **moderate** ($S_4 > 0.2$) or **strong** ($S_4 > 0.5$) when one of its satellites stays above the threshold for 30 s; otherwise it has **no scintillation**, or is **unknown** if no satellite could be classified. Part II of the report describes the method.
+
+**Storage.** The report's "Temporary GNSS data" part is a rolling window of the last 15 recording days. When a day leaves the window, its recordings are handled by class:
+- **moderate or strong:** the archive is moved to `recordings/scint_corrupted/`, and its metadata and scintillation indices to the report's "Permanent scintillating data" part;
+- **no scintillation or unknown:** the archive is **deleted** from the NAS.
+
+## Repository layout
+
+| Path | Purpose |
+|---|---|
+| [`x310usrp_record.py`](x310usrp_record.py) | records the TwinRX channels to SigMF |
+| [`run_gnss_sdr.sh`](run_gnss_sdr.sh), `*.conf` | runs GNSS-SDR on a recording, with one configuration per band combination |
+| [`gnss_sdr_out2tex.py`](gnss_sdr_out2tex.py) | figures and tables of every receiver stage |
+| [`gnss_spp_lib.py`](gnss_spp_lib.py) | single-point positioning (L1-only or ionosphere-free) from GNSS-SDR's observables |
+| [`scintillation_lib.py`](scintillation_lib.py) | $S_4$, $\sigma_\phi$ and the severity class of a GNSS-SDR run |
+| [`report_lib.py`](report_lib.py), [`update_report.py`](update_report.py) | builds the LaTeX report, rolls the 15-day window, and draws the calendars |
+| [`send_whatsapp_msg.py`](send_whatsapp_msg.py) | 15-day WhatsApp digest with the report PDF |
+| [`systemd/`](systemd/) | services and timers of the station |
+| [`report/`](report/) | the report (`main.tex`, `main.pdf`) and its generated results (`gnss_sdr/<name>/`) |
+| [`Scintillation Processor/`](Scintillation%20Processor/) | the original MATLAB scintillation processor that `scintillation_lib.py` ports |
+| [`instructions/`](instructions/) | guide to configuring the X310 + TwinRX on Ubuntu |
+
+## Installation
+
+Tested on Ubuntu 26.04 (UHD 4.9, GNU Radio 3.10.12, Python 3.14).
+
+1. **System packages:** UHD with its Python bindings, GNSS-SDR 0.0.20, and TeX Live for the report.
+   ```bash
+   sudo apt install uhd-host libuhd-dev python3-uhd gnss-sdr texlive-full biber
+   sudo uhd_images_downloader
+   ```
+   An older GNSS-SDR, gr-osmosdr or UHD built from source and left in `/usr/local` is loaded first and can stop the apt packages from starting: remove it (`ldd $(which gnss-sdr) | grep /usr/local` should print nothing).
+
+2. **Network:** give the host's Ethernet port an address on the X310's network (for example `192.168.10.1/24`), then check that `uhd_find_devices --args addr=192.168.10.2` finds it. See [`instructions/`](instructions/) for the full X310 + TwinRX setup.
+
+3. **Python environment** with [uv](https://docs.astral.sh/uv/). The UHD bindings come from apt and only work with the system Python, so the environment must use it with the system packages:
+   ```bash
+   rm -rf .venv
+   uv venv --python /usr/bin/python3 --system-site-packages
+   uv sync
+   uv run python -c "import uhd; print(uhd.get_version_string())"
+   ```
+
+4. **Storage:** mount the NAS at `/mnt/nas` and link the recordings folder:
+   ```bash
+   ln -s /mnt/nas/<user>/recordings_usrp_x310_sjc recordings
+   ```
+
+5. **Station services:** the paths (repository, `uv`, NAS folder, USRP address) are set at the top of [`systemd/x310-record.sh`](systemd/x310-record.sh) and in the unit files; adapt them, then install the timers:
+   ```bash
+   sudo cp systemd/*.service systemd/*.timer /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now x310-record.timer x310-report.timer
+   ```
+   The WhatsApp digest needs a running [OpenWA](https://github.com/rmyndharis/OpenWA) gateway and a `.env` file with `OPENWA_API_KEY`, `OPENWA_SESSION` and `REPORT_WHATSAPP_TO`.
+
+## Usage
+
+**Record** (see `--help` for every option):
 ```bash
-uv run x310usrp_record.py --duration 5                       # L1 + L5, 5 s
-uv run x310usrp_record.py --freq 1575.42e6 --channels 0      # L1 only
-uv run x310usrp_record.py --iq-rate 4e6 20e6 --gain 25 --name test1  # per-channel rates; see --help
+uv run x310usrp_record.py --duration 60 --staging-dir staging                       # L1 + L5, 16-bit
+uv run x310usrp_record.py --freq 1575.42e6 1227.6e6 --iq-rate 4e6 4e6 --name test1  # L1 + L2C
+```
+Each recording is one SigMF archive, `<name>.sigmf`: an uncompressed tar holding `<name>_ch<k>.sigmf-data` (interleaved I/Q, `ci16_le` by default or `ci8` with `--int8-div`) and `<name>_ch<k>.sigmf-meta` (sample rate, center frequency, gain, start time, lost samples) for each channel.
+
+Over 1 GbE, keep the sum of the channels' rates ≲ 25 MS/s. The X310 always sends 16-bit `sc16`, so the default 4 + 20 MS/s is 96 MB/s, close to the limit. A 5-min recording takes about 29 GB at 16 bits or 14.4 GB at 8 bits. X310 rates are 200 MHz divided by an integer, so a requested rate may be adjusted; the script prints the actual value.
+
+**Process and report:**
+```bash
+./run_gnss_sdr.sh --conf l1ca8bits4msps_l5_8bits20msps.conf --report recordings/<name>.sigmf
+uv run gnss_sdr_out2tex.py gnss_sdr_output/<name> --recording recordings/<name>.sigmf
+uv run scintillation_lib.py gnss_sdr_output/<name>
+uv run update_report.py recordings/<name>.sigmf
 ```
 
-Output in `recordings/`, per channel:
-
-- `<name>_ch<k>.sigmf-data`: interleaved int8 I/Q (`ci8`), 2 bytes per sample
-- `<name>_ch<k>.sigmf-meta`: JSON with sample rate, center frequency, gain, start time and any overflow gaps
-
-Over 1 GbE, keep the sum of the channels' rates ≲ 25 MS/s (the X310 always sends 16-bit `sc16`, so the default 4 + 20 MS/s is 96 MB/s, close to the limit; files are 16-bit `ci16_le` by default, ~29 GB per 5-min recording, or 8-bit `ci8` with `--int8-div` as the service does, ~14.4 GB). X310 rates are 200 MHz / integer, so the requested rate may be coerced. The script prints the actual value.
-
-### Load
-
-Python:
-
+**Load a channel** (after `tar -xf <name>.sigmf`):
 ```python
 import numpy as np
-x = np.fromfile("recordings/<name>_ch0.sigmf-data", dtype=np.int8).astype(np.float32).view(np.complex64)
+iq = np.fromfile("<name>/<name>_ch0.sigmf-data", dtype=np.int16).astype(np.float32).view(np.complex64)  # ci16_le
 ```
-
-MATLAB:
-
 ```matlab
-fid = fopen("recordings/<name>_ch0.sigmf-data"); raw = fread(fid, [2 Inf], "int8=>double"); fclose(fid);
-x = complex(raw(1,:), raw(2,:)).';
+fid = fopen("<name>/<name>_ch0.sigmf-data"); raw = fread(fid, [2 Inf], "int16=>double"); fclose(fid);
+iq = complex(raw(1,:), raw(2,:)).';
 ```
+For 8-bit (`ci8`) recordings, use `np.int8` / `"int8=>double"`.
+
+## Authors
+
+- **Rubem Vasconcelos Pacelli**, Aeronautics Institute of Technology (ITA), São José dos Campos, Brazil
+
+Developed at the [GPS/GNSS Laboratory of ITA](https://github.com/ita-gnss-lab), headed by Prof. Dr. Felix Antreich.
+
+## How to cite
+
+If you use this software or its data, please cite:
+
+```bibtex
+@software{pacelli2026usrpx310,
+  author  = {Pacelli, Rubem Vasconcelos},
+  title   = {Ionospheric Scintillation Monitoring with the {USRP X310}},
+  year    = {2026},
+  url     = {https://github.com/ita-gnss-lab/usrp-x310},
+  license = {MIT}
+}
+```
+
+## License
+
+[MIT](LICENSE)
