@@ -8,3 +8,7 @@ Type=oneshot
 StateDirectory=x310-recorder
 WorkingDirectory=/home/tapyu/git/usrp-x310
 ExecStart=/home/tapyu/git/usrp-x310/systemd/x310-record.sh
+# Last-resort kill of a whole run (recording + GNSS-SDR processing + report): a hung run would otherwise block the
+# timer, which never starts the service while it is still running. The recording itself is limited much tighter
+# inside x310-record.sh; this only has to be longer than the slowest processing
+TimeoutStartSec=4h

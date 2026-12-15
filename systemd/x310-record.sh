@@ -43,6 +43,7 @@ USRP_ARGS="addr=192.168.10.2"
 WINDOW_START="21:00"
 WINDOW_END="23:00"
 MAX_PER_DAY=2
+RECORD_TIMEOUT="15m"  # hard limit for x310usrp_record.py (recording + packing), see the call below
 MIN_GAP_SEC=$((30 * 60))
 # Record to the local disk first (fast, steady writes), then bundle the archive straight onto the NAS.
 STAGING_DIR="$REPO_DIR/staging"
@@ -203,7 +204,11 @@ cd "$REPO_DIR"
 name="x310_$(date -u +%Y%m%dT%H%M%SZ)" # builds a UTC timestamp string and prefixes it with x310_, e.g. x310_20261008T161530Z (year, month, day, literal T, hour, minute, second, literal Z (for Zulu/UTC), via -u to force UTC regardless of the system's local timezone).
 read -ra profile_args <<< "${PROFILES[count]}"
 echo "USRP detected; recording ($((count + 1))/$MAX_PER_DAY today, ${PROFILE_NAMES[count]}) as '$name' ..."
-"$UV_BIN" run x310usrp_record.py --name "$name" --args "$USRP_ARGS" --staging-dir "$STAGING_DIR" \
+# x310usrp_record.py aborts by itself when the USRP stops streaming (its no-samples watchdog); timeout is the last
+# resort if it still hangs (a 5-min recording plus packing takes far less than RECORD_TIMEOUT). Either way the script
+# stops here (set -e), the recording is not counted, and the next 15-min tick tries again
+timeout --kill-after=30s "$RECORD_TIMEOUT" \
+    "$UV_BIN" run x310usrp_record.py --name "$name" --args "$USRP_ARGS" --staging-dir "$STAGING_DIR" \
     "${profile_args[@]}" "${archive_args[@]}"
 
 # append the timestamp of this recording to the per-day log

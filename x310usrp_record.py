@@ -12,6 +12,7 @@ uv run x310usrp_record.py --name "x310_$(date -u +%Y%m%dT%H%M%SZ)" --args addr=1
 """
 
 import argparse
+import os
 import sys
 import tarfile
 import threading
@@ -28,6 +29,12 @@ from sigmf import SigMFCollection, SigMFFile
 SUBDEV = "A:0 A:1"  # TwinRX RX0 and RX1 on daughterboard slot A
 START_DELAY_SEC = 0.5  # gives the two streams a start moment that's guaranteed to still be in the future when both start commands reach the USRP, guaranteeing the two channels start recording at the same instant and stay aligned
 LOCK_TIMEOUT_SEC = 5.0
+# Watchdog: if a channel receives no samples for this long, the process exits with NO_SAMPLES_EXIT_CODE. UHD's recv()
+# can block forever when the device disappears mid-stream (e.g. powered off) instead of returning a timeout error, so
+# the receiving threads can't stop themselves; os._exit() from the main thread is the only way out. The scheduler then
+# retries at its next slot (x310-record.sh does not count a failed recording)
+NO_SAMPLES_TIMEOUT_SEC = 10.0
+NO_SAMPLES_EXIT_CODE = 3
 LINK_LIMIT_BYTES_PER_SEC = 100e6  # B/s, practical payload limit of 1 GbE
 
 # seconds of samples per recv() call. Without it, the buffer that stores the samples from the
@@ -258,11 +265,12 @@ def to_int8(sc16, int8_div):
     return v.astype(np.int8), n_clipped
 
 
-def record_channel(streamer, iq_samp_rate, int8_div, duration, path, stop, verbose=False):
+def record_channel(streamer, iq_samp_rate, int8_div, duration, path, stop, last_sample_time, verbose=False):
     """Stream one channel to its .sigmf-data file until `duration` is reached or `stop` is set.
     Samples are received as sc16 and written unchanged (int8_div None, ci16_le) or as int8 (to_int8,
     ci8). Samples lost to an overflow are replaced
     by zeros, so a sample's position in the file always matches its time (and both channels stay aligned).
+    last_sample_time[path] is set to time.monotonic() whenever samples arrive, for the watchdog in record().
     Returns (samples written, zeros included; lost-sample gaps as (sample index, count) pairs;
     number of saturated I/Q values)."""
     # init a blank empty metadata container
@@ -307,6 +315,7 @@ def record_channel(streamer, iq_samp_rate, int8_div, duration, path, stop, verbo
                     raise RuntimeError(f"receive error: {md.strerror()}")
                 if n_iq_samp_this_call == 0:
                     continue
+                last_sample_time[path] = time.monotonic()
                 n_reads += 1
                 if verbose:
                     # levels of this read straight from the USRP (sc16, before to_int8): one int16 per I and per Q
@@ -408,20 +417,42 @@ def record(usrp, args, settings, paths):
 
     # set by the main thread (Ctrl+C) or when any channel fails, so every channel stops together
     stop = threading.Event()
+    # per channel, when its samples last arrived (time.monotonic()); starts at the scheduled stream start
+    last_sample_time = {path: time.monotonic() + START_DELAY_SEC for path in paths}
     with ThreadPoolExecutor(max_workers=len(streamers)) as pool:
         futures = [pool.submit(record_channel, streamer, s["iq_samp_rate"], s["int8_div"], args.duration, path, stop,
-                               args.verbose)
+                               last_sample_time, args.verbose)
                    for streamer, s, path in zip(streamers, settings, paths)]
         try:
             # poll instead of blocking on result(), so Ctrl+C reaches the main thread
             while not all(f.done() for f in futures):
                 if any(f.done() and f.exception() for f in futures):
                     stop.set()
+                stalled_paths = [path for path, future in zip(paths, futures)
+                                 if not future.done()
+                                 and time.monotonic() - last_sample_time[path] > NO_SAMPLES_TIMEOUT_SEC]
+                if stalled_paths:
+                    abort_stalled_recording(stalled_paths, paths)
                 time.sleep(0.2)
         except KeyboardInterrupt:
             logger.warning("interrupted, finalizing files")
             stop.set()
     return [f.result() for f in futures], start_utc
+
+
+def abort_stalled_recording(stalled_paths, paths):
+    """Watchdog action: log which channels stopped receiving, delete this recording's partial
+    .sigmf-data files (without metadata they are unusable) and exit the process at once with
+    NO_SAMPLES_EXIT_CODE. os._exit() skips cleanup on purpose: the receiving threads may be blocked
+    inside UHD forever, and a normal exit would wait for them."""
+    names = ", ".join(path.name for path in stalled_paths)
+    logger.error(f"no samples received for {NO_SAMPLES_TIMEOUT_SEC:g} s on {names}: the USRP stopped streaming "
+                 f"(powered off or link lost?); aborting the recording and deleting its partial files")
+    for path in paths:
+        path.unlink(missing_ok=True)
+    logger.complete()
+    sys.stderr.flush()
+    os._exit(NO_SAMPLES_EXIT_CODE)
 
 
 def write_meta(path, data_path, s, args, start_utc, lost_samps, n_written_iq_samps, n_clipped):
