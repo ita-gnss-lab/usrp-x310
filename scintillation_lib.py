@@ -1,16 +1,15 @@
 """Amplitude (S4) and phase (sigma_phi) scintillation indices of one recording, from its GNSS-SDR run(s), and the
 recording's scintillation severity class (report, Part II "Scintillation index computation").
 
-Python port of the MATLAB "Scintillation Processor/" (scintProc_S4detrend.m, scintProc_calcS4.m,
-scintProc_varphidetrend.m, scintProc_calcvarphi.m), adapted to what GNSS-SDR dumps (run_gnss_sdr.sh --report):
+Computed from what GNSS-SDR dumps (run_gnss_sdr.sh --report):
   - trk_<band>_<channel>.mat: prompt correlator outputs (Prompt_I, Prompt_Q), C/N0, carrier lock test, per output
   - observables.mat: carrier phase [cycles] of every channel at common 50 Hz epochs (float64; the tracking dump's
     acc_carrier_phase_rad is float32, ~0.25 rad resolution at 4e6 rad, too coarse for sigma_phi)
   - gps_ephemeris.xml / gal_ephemeris.xml: satellite orbits, for the elevation seen from the surveyed antenna
 
 S4 (Section 7 of the report), per band and satellite:
-  1. signal intensity at 50 Hz. The report's rho = NBP - WBP (Eq. 9) needs 20 consecutive 1-ms prompt outputs, as
-     the MATLAB's receiver gave. GNSS-SDR does not dump those once bit-synchronized: it then outputs one line per
+  1. signal intensity at 50 Hz. The report's rho = NBP - WBP (Eq. 9) needs 20 consecutive 1-ms prompt outputs.
+     GNSS-SDR does not dump those once bit-synchronized: it then outputs one line per
      extended integration (20 ms on GPS L1 C/A and Galileo E5a, 10 ms on L5, 4 ms on Galileo E1). On L5, E5a and
      E1, abs_P of that line is the magnitude of the coherent prompt over the whole output period, the pilot
      channel's (Prompt_I/Q is then a single 1-ms data correlation, noisier, which gave a false S4 ~ 0.3 on L5); on
@@ -21,14 +20,14 @@ S4 (Section 7 of the report), per band and satellite:
      its leading term 2 / (K T_coh C/N0) is that of Eq. (11). The 1-ms pull-in outputs (~15 s) are left out. A
      power needs no data-bit wipe-off, so no block is dropped for a bit transition. Where two channels track the
      same satellite, the first channel's blocks are kept
-  2. detrending (Eq. 10): rho / (6th-order Butterworth low-pass, 0.1 Hz). Zero-phase (forward-backward) instead of
-     the MATLAB's causal filter delayed by its group delay: a 5-min recording cannot spare its start-up transient
+  2. detrending (Eq. 10): rho / (6th-order Butterworth low-pass, 0.1 Hz). Zero-phase (forward-backward) rather than
+     causal, since a 5-min recording cannot spare a causal filter's start-up transient
   3. S4 over 60 s minus the noise-induced index (Eq. 12, 60-s mean C/N0), zero when the radicand is negative
 sigma_phi (Section 8):
   1. clock removal (Eq. 15): carrier phase minus that of a reference satellite on the same band (the one with the
-     highest median elevation among the satellites tracked over most of the run); the MATLAB had Phi_ref = 0
+     highest median elevation among the satellites tracked over most of the run)
   2. geometry removal: minus a third-order polynomial fit, per continuous stretch (split at cycle slips and gaps)
-  3. 6th-order Butterworth high-pass, 0.1 Hz (zero-phase); the MATLAB used 0.2 Hz, the report says 0.1 Hz
+  3. 6th-order Butterworth high-pass, 0.1 Hz (zero-phase), as in the report
   4. sigma_phi = standard deviation over 60 s
 Severity class (Section 9, Table 3), per recording: S4 over a sliding 60-s window, stepped by 1 s, of the satellites
 above ELEVATION_MASK_DEG with a 60-s C/N0 >= CN0_MASK_DB_HZ; a class is reached when S4 stays above its lower

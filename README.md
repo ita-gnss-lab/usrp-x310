@@ -55,7 +55,6 @@ flowchart LR
 | [`send_whatsapp_msg.py`](send_whatsapp_msg.py) | 15-day WhatsApp digest with the report PDF |
 | [`systemd/`](systemd/) | services and timers of the station |
 | [`report/`](report/) | the report (`main.tex`, `main.pdf`) and its generated results (`gnss_sdr/<name>/`) |
-| [`Scintillation Processor/`](Scintillation%20Processor/) | the original MATLAB scintillation processor that `scintillation_lib.py` ports |
 | [`instructions/`](instructions/) | guide to configuring the X310 + TwinRX on Ubuntu |
 
 ## Installation
