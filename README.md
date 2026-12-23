@@ -59,23 +59,38 @@ flowchart LR
 
 ## Installation
 
-Tested on Ubuntu 26.04 (UHD 4.9, GNU Radio 3.10.12, Python 3.14).
+Tested on Ubuntu 26.04: the system's UHD 4.9 and GNU Radio 3.10.12 for GNSS-SDR and the UHD tools, and UHD 4.6 + Python 3.12 for the Python code (step 3).
 
-1. **System packages:** UHD with its Python bindings, GNSS-SDR 0.0.20, and TeX Live for the report.
+1. **System packages:** the UHD tools, GNSS-SDR 0.0.20, and TeX Live for the report.
    ```bash
-   sudo apt install uhd-host libuhd-dev python3-uhd gnss-sdr texlive-full biber
+   sudo apt install uhd-host gnss-sdr texlive-full biber
    sudo uhd_images_downloader
    ```
    An older GNSS-SDR, gr-osmosdr or UHD built from source and left in `/usr/local` is loaded first and can stop the apt packages from starting: remove it (`ldd $(which gnss-sdr) | grep /usr/local` should print nothing).
 
 2. **Network:** give the host's Ethernet port an address on the X310's network (for example `192.168.10.1/24`), then check that `uhd_find_devices --args addr=192.168.10.2` finds it. See [`instructions/`](instructions/) for the full X310 + TwinRX setup.
 
-3. **Python environment** with [uv](https://docs.astral.sh/uv/). The UHD bindings come from apt and only work with the system Python, so the environment must use it with the system packages:
+3. **Python environment** with [uv](https://docs.astral.sh/uv/): Python 3.12 with **UHD 4.6**, not Ubuntu 26.04's `python3-uhd` (UHD 4.9 + Python 3.14). With UHD 4.9 + Python 3.14, receiving the two channels from two threads at the same time freezes the whole Python process, which is how `x310usrp_record.py` records. UHD 4.6 is built from source into `~/.local/uhd-4.6`, beside the system's UHD 4.9 (the X310's FPGA image works with both, nothing to reflash), and [`pyproject.toml`](pyproject.toml) installs its Python module from a local wheel. UHD 4.6 needs Boost 1.83, which Ubuntu 26.04 no longer ships, so that is built into the same prefix:
    ```bash
-   rm -rf .venv
-   uv venv --python /usr/bin/python3 --system-site-packages
-   uv sync
-   uv run python -c "import uhd; print(uhd.get_version_string())"
+   P=$HOME/.local/uhd-4.6; mkdir -p ~/.local/src/uhd-4.6-build && cd ~/.local/src/uhd-4.6-build
+   uv python install 3.12 && uv venv -p 3.12 $P/venv && VIRTUAL_ENV=$P/venv uv pip install "numpy<2" mako requests ruamel.yaml setuptools wheel patchelf
+   # Boost 1.83
+   curl -LO https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2 && tar xjf boost_1_83_0.tar.bz2 && cd boost_1_83_0
+   ./bootstrap.sh --prefix=$P --with-libraries=system,thread,program_options,filesystem,serialization,chrono,date_time,atomic,regex,test
+   ./b2 -j$(nproc) variant=release link=shared threading=multi cxxflags=-std=c++17 install && cd ..
+   # UHD 4.6 (X300 only, with the Python API)
+   git clone --depth 1 -b v4.6.0.0 https://github.com/EttusResearch/uhd.git && mkdir build && cd build
+   cmake ../uhd/host -DCMAKE_INSTALL_PREFIX=$P -DBOOST_ROOT=$P -DBoost_NO_SYSTEM_PATHS=ON -DBoost_NO_BOOST_CMAKE=ON \
+     -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DPYTHON_EXECUTABLE=$P/venv/bin/python -DENABLE_PYTHON_API=ON -DENABLE_X300=ON \
+     -DENABLE_B100=OFF -DENABLE_B200=OFF -DENABLE_USRP1=OFF -DENABLE_USRP2=OFF -DENABLE_N300=OFF -DENABLE_N320=OFF \
+     -DENABLE_E300=OFF -DENABLE_E320=OFF -DENABLE_X400=OFF -DENABLE_MPMD=OFF -DENABLE_OCTOCLOCK=OFF -DENABLE_USB=OFF \
+     -DENABLE_DPDK=OFF -DENABLE_TESTS=OFF -DENABLE_MANUAL=OFF -DENABLE_DOXYGEN=OFF -DENABLE_MAN_PAGES=OFF -DENABLE_C_API=OFF
+   make -j$(nproc) && make install
+   # the Python module, as the wheel pyproject.toml points to (its libpyuhd finds libuhd 4.6 through RUNPATH)
+   cd python && $P/venv/bin/patchelf --set-rpath $P/lib uhd/libpyuhd*.so && $P/venv/bin/python setup.py bdist_wheel
+   $P/venv/bin/python -m wheel tags --python-tag cp312 --abi-tag cp312 --platform-tag linux_x86_64 --remove dist/uhd-4.6.0-*.whl
+   mkdir -p $P/wheels && cp dist/uhd-4.6.0-cp312-cp312-linux_x86_64.whl $P/wheels/
+   cd ~/git/usrp-x310 && uv sync && uv run python -c "import uhd, numpy; print(uhd.__file__, numpy.__version__)"
    ```
 
 4. **Storage:** mount the NAS at `/mnt/nas` and link the recordings folder:

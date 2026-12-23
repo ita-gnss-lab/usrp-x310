@@ -5,7 +5,8 @@ One recording per channel: <name>_ch<k>.sigmf-data + <name>_ch<k>.sigmf-meta (JS
 ci16_le); with --int8-div they are scaled down by that per-channel divisor and saturated to 8 bits
 (interleaved int8 I/Q, SigMF ci8), halving the file size.
 
-It is run by x310-record.sh (8-bit, L1 / 1 and L5 / 3) as
+It needs UHD 4.6 + Python 3.12 (pyproject.toml): with UHD 4.9 + Python 3.14 the two channels' receiving threads
+freeze. It is run by x310-record.sh (8-bit, L1 / 1 and L5 / 3) as
 ```
 uv run x310usrp_record.py --name "x310_$(date -u +%Y%m%dT%H%M%SZ)" --args addr=192.168.10.2 --staging-dir staging --int8-div 1 3
 ```

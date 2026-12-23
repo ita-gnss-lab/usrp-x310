@@ -4,17 +4,26 @@ version = "0.1.0"
 description = "USRP X310 + TwinRX I/Q recorder (UHD, SigMF output)"
 readme = "README.md"
 license = "MIT"
-# Must match the system Python that python3-uhd (apt) is built for
-requires-python = ">=3.14,<3.15"
+# UHD 4.6 + Python 3.12, not Ubuntu 26.04's apt python3-uhd (UHD 4.9 + Python 3.14): with UHD 4.9 + Python 3.14, two
+# rx streamers received from two threads at the same time freeze the whole interpreter, which is exactly what
+# x310usrp_record.py does (one thread per channel, since L1 and L5 run at different rates); UHD 4.6 + Python 3.12
+# does not (tested 16/12/2026). UHD 4.6 is not on PyPI: it is built from source into ~/.local/uhd-4.6 (with the
+# Boost 1.83 it needs, see the README) and its Python module packed as the local wheel in [tool.uv.sources]; its
+# libpyuhd finds libuhd 4.6 in ~/.local/uhd-4.6/lib through its RUNPATH
+requires-python = ">=3.12,<3.13"
 dependencies = [
     "h5py>=3.16.0",
     "loguru>=0.7.3",
     "matplotlib>=3.8",
-    # Keep ABI parity with the system numpy that python3-uhd was built against (2.3.5 on Ubuntu 26.04)
-    "numpy>=2.3",
+    # UHD 4.6's Python bindings (pybind11 2.10) predate numpy 2
+    "numpy>=1.26,<2",
     "scipy>=1.11",
     "sigmf>=1.13.0",
+    "uhd==4.6.0",
 ]
 
 [tool.uv]
-python-preference = "only-system"
+python-preference = "only-managed"
+
+[tool.uv.sources]
+uhd = { path = "/home/tapyu/.local/uhd-4.6/wheels/uhd-4.6.0-cp312-cp312-linux_x86_64.whl" }
