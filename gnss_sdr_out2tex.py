@@ -36,6 +36,8 @@ import json
 import re
 import tarfile
 import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import h5py
@@ -43,7 +45,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.ticker import EngFormatter, MaxNLocator  # noqa: E402
+from matplotlib.ticker import EngFormatter, FuncFormatter, MaxNLocator, MultipleLocator  # noqa: E402
 import numpy as np  # noqa: E402
 
 from gnss_spp_lib import enu_errors, load_lnav_ephemeris, load_observables, solve  # noqa: E402
@@ -63,6 +65,13 @@ LOCK_OK = 0.8  # carrier lock test (cos 2*phase error) above which the PLL is co
 SOURCE_SECONDS = 0.5  # raw samples analysed per channel for the signal-source stage
 SOURCE_OFFSET_S = 10.0  # ... starting this far into the recording
 FIG_W = 6.3  # inches, \linewidth of the article class
+# time axes show the station's local clock time (hh:mm:ss) of the recording, as the recording schedule (21:00-23:00):
+# the first tick at its first sample, then one every step, the first of these steps that leaves CLOCK_TICK_WIDTH_IN
+# of axis width per tick (hh:mm:ss labels are wide)
+LOCAL_TIMEZONE = ZoneInfo("America/Sao_Paulo")  # the station, at ITA, Sao Jose dos Campos (UTC-3, no daylight saving)
+CLOCK_LABEL = "local time"  # completed with the UTC offset by local_time_label
+CLOCK_TICK_STEPS_S = (10, 15, 20, 30, 60, 120, 300, 600, 900, 1800, 3600)
+CLOCK_TICK_WIDTH_IN = 0.6
 plt.rcParams.update({"font.size": 8, "axes.grid": True, "grid.alpha": 0.3, "savefig.bbox": "tight"})
 
 
@@ -126,6 +135,61 @@ FIG_FORMAT, FIG_JPEG_QUALITY = "jpg", 70
 
 def fig_path(out, name, tag=""):
     return out / (f"{tag}_{name}.{FIG_FORMAT}" if tag else f"{name}.{FIG_FORMAT}")
+
+
+def recording_start(metas):
+    """UTC time of the recording's first sample (sample 0 of every channel), from its SigMF capture."""
+    stamp = metas[min(metas)]["captures"][0]["core:datetime"]
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+
+
+def recording_duration(metas):
+    """Seconds of samples in the recording (its shortest channel)."""
+    return min(meta["global"]["x310:written_samples"] / meta["global"]["core:sample_rate"] for meta in metas.values())
+
+
+def local_time(start_utc, seconds=0.0):
+    """The station's local time seconds after start_utc."""
+    return (start_utc + timedelta(seconds=float(seconds))).astimezone(LOCAL_TIMEZONE)
+
+
+def local_time_label(start_utc):
+    """'local time (UTC-3)': CLOCK_LABEL with the station's UTC offset at start_utc."""
+    offset_hours = local_time(start_utc).utcoffset().total_seconds() / 3600
+    return f"{CLOCK_LABEL} (UTC{offset_hours:+g})".replace("-", "\N{MINUS SIGN}")
+
+
+def clock_time_axis(axes, start_utc, duration=None):
+    """Label the x axis of each of axes, whose data are seconds since the recording's first sample, with the
+    station's local clock time as hh:mm:ss, the first tick at that sample (the recording's start time) and the next
+    ones every step after it; with duration [s], the axis spans the whole recording. An axis labelled CLOCK_LABEL
+    gets the UTC offset added (local_time_label). Call once the data are plotted."""
+    clock_formatter = FuncFormatter(lambda seconds, _: local_time(start_utc, seconds).strftime("%H:%M:%S"))
+    for ax in np.atleast_1d(axes).ravel():
+        if ax.get_xlabel() == CLOCK_LABEL:
+            ax.set_xlabel(local_time_label(start_utc))
+        if duration:
+            ax.set_xlim(0, duration)
+        low, high = ax.get_xlim()
+        axis_width_in = ax.get_position().width * ax.figure.get_figwidth()
+        max_ticks = max(2, int(axis_width_in / CLOCK_TICK_WIDTH_IN))
+        step = next((s for s in CLOCK_TICK_STEPS_S if (high - low) / s <= max_ticks), CLOCK_TICK_STEPS_S[-1])
+        ax.xaxis.set_major_locator(MultipleLocator(step))
+        ax.xaxis.set_major_formatter(clock_formatter)
+
+
+def tow_at_recording_start(obs):
+    """(GNSS time of week [s] at the recording's first sample, observables period [s]), None without a valid epoch.
+    The observables' epoch k is output k periods after the first sample, so receiver TOW - k * period is the same
+    for every valid epoch (to within the receiver clock's drift over the run)."""
+    tow = obs["RX_time"].max(axis=0)
+    is_valid = tow > 0
+    steps = np.diff(tow[is_valid])
+    if not np.any(steps > 0):
+        return None
+    period = float(np.median(steps[steps > 0]))
+    epoch_times = np.arange(tow.size) * period
+    return float(np.median(tow[is_valid] - epoch_times[is_valid])), period
 
 
 def savefig(fig, out, name, tex):
@@ -404,7 +468,7 @@ def losses_of_lock(run_dir):
     return counts
 
 
-def stage_tracking(tex, out, run_dir, bands, fs):
+def stage_tracking(tex, out, run_dir, bands, fs, start_utc, duration):
     tex.para("Tracking.")
     trk = {}
     for p in run_dir.glob("trk_*_*.mat"):
@@ -417,10 +481,14 @@ def stage_tracking(tex, out, run_dir, bands, fs):
         tex.missing("tracking dumps")
         return
     losses = losses_of_lock(run_dir)
-    fig, axes = plt.subplots(2, len(bands), figsize=(FIG_W, 3.8), squeeze=False, sharex=True)
+    # constrained layout: it makes room for the legends below the axes (inside them they hid the curves)
+    fig, axes = plt.subplots(2, len(bands), figsize=(FIG_W, 4.4), squeeze=False, sharex=True, layout="constrained")
     # loop errors: the PLL and DLL discriminator outputs of every correlation (gnss-sdr's dump names them
     # carr_error_hz, although the PLL one is in cycles, and code_error_chips)
-    fig_err, axes_err = plt.subplots(2, len(bands), figsize=(FIG_W, 3.8), squeeze=False, sharex=True)
+    fig_err, axes_err = plt.subplots(2, len(bands), figsize=(FIG_W, 4.4), squeeze=False, sharex=True,
+                                     layout="constrained")
+    for figure in (fig, fig_err):
+        figure.get_layout_engine().set(w_pad=0.02, h_pad=0.02, wspace=0.02, hspace=0.02)
     rows, best, error_spread = [], {}, {}
     for j, (sig, _, _) in enumerate(bands):
         for (s, ch), d in sorted(trk.items()):
@@ -461,11 +529,15 @@ def stage_tracking(tex, out, run_dir, bands, fs):
                 if cn0 > best.get(sig, (0,))[0]:
                     best[sig] = (cn0, prn, d, m)
         axes[0, j].set(title=BAND_LABEL[sig], ylabel="C/N$_0$ [dB-Hz]")
-        axes[0, j].legend(fontsize=5, ncol=4, title="PRN", title_fontsize=5)
-        axes[1, j].set(xlabel="time [s]", ylabel="Doppler [kHz]")
+        # below the column, outside the axes
+        handles, labels = axes[0, j].get_legend_handles_labels()
+        axes[1, j].legend(handles, labels, fontsize=5, ncol=4, title="PRN", title_fontsize=5,
+                          loc="upper center", bbox_to_anchor=(0.5, -0.25), frameon=False)
+        axes[1, j].set(xlabel=CLOCK_LABEL, ylabel="Doppler [kHz]")
         axes_err[0, j].set(title=BAND_LABEL[sig], ylabel="PLL error [deg]")
-        axes_err[1, j].set(xlabel="time [s]", ylabel="DLL error [chips]")
-        legend = axes_err[1, j].legend(fontsize=5, ncol=4, title="PRN", title_fontsize=5, markerscale=8)
+        axes_err[1, j].set(xlabel=CLOCK_LABEL, ylabel="DLL error [chips]")
+        legend = axes_err[1, j].legend(fontsize=5, ncol=4, title="PRN", title_fontsize=5, markerscale=8,
+                                       loc="upper center", bbox_to_anchor=(0.5, -0.25), frameon=False)
         for handle in legend.legend_handles:  # opaque in the legend only
             handle.set_alpha(1)
         # y range from the 99.9th percentile: a few pull-in outliers would otherwise squeeze the locked noise
@@ -473,10 +545,10 @@ def stage_tracking(tex, out, run_dir, bands, fs):
             if errors and np.concatenate(errors).size:
                 lim = 1.3 * np.percentile(np.concatenate(errors), 99.9)
                 axes_err[k, j].set_ylim(-lim, lim)
-    fig.tight_layout()
+    clock_time_axis(axes, start_utc, duration)
+    clock_time_axis(axes_err, start_utc, duration)
     tex.figure(savefig(fig, out, "tracking", tex), "Tracking: carrier-to-noise density ratio and carrier Doppler "
                "per satellite, while phase-locked (smooth Doppler curves = loops following the real satellite motion).")
-    fig_err.tight_layout()
     tex.figure(savefig(fig_err, out, "tracking_errors", tex), "Tracking: loop errors per satellite while "
                "phase-locked, i.e. the discriminator outputs that the loops drive to zero: PLL carrier-phase error "
                "(degrees) and DLL code-delay error (chips) of every correlation. Noise centred on zero = clean "
@@ -533,7 +605,7 @@ def nav_message_counts(run_dir):
     return counts
 
 
-def stage_telemetry(tex, out, run_dir, bands, fs):
+def stage_telemetry(tex, out, run_dir, bands, fs, start_utc, duration):
     tex.para("Telemetry decoder.")
     tlm = {}
     for p in run_dir.glob("tlm_*_*.mat"):
@@ -565,23 +637,28 @@ def stage_telemetry(tex, out, run_dir, bands, fs):
             ax.plot(t[m], np.full(m.sum(), seen[key]), "|", color=BAND_COLOR[sig], ms=4)
             eph = prn in ephemeris_of[sig]
             rows.append([BAND_LABEL[sig], prn, msgs.get(key, "--"), "yes" if eph else "no",
-                         f"{t[m][0]:.1f}", f"{d['TOW_at_current_symbol_ms'][m][0]:.1f}"])
-    ax.set(yticks=range(len(labels)), yticklabels=labels, xlabel="time [s]",
+                         local_time(start_utc, t[m][0]).strftime("%H:%M:%S.%f")[:-5],
+                         f"{d['TOW_at_current_symbol_ms'][m][0]:.1f}"])
+    ax.set(yticks=range(len(labels)), yticklabels=labels, xlabel=CLOCK_LABEL,
            title="time with a valid navigation-message time stamp")
     ax.tick_params(axis="y", labelsize=6)
+    clock_time_axis(ax, start_utc, duration)
     fig.tight_layout()
     tex.figure(savefig(fig, out, "telemetry", tex), "Telemetry decoder: per band and satellite, when the decoder "
                "delivered a valid transmit time (the first one comes after the first complete frame/message).")
     rows.sort(key=lambda r: (r[0], r[1]))
     message_kind = {"1C": "L1 C/A LNAV subframes", "2S": "L2C CNAV messages", "L5": "L5 CNAV messages",
                     "1B": "E1 I/NAV words", "5X": "E5a F/NAV pages"}
-    tex.table(["Band", "PRN", "Messages decoded", "Ephemeris", "First valid at [s]", "TOW [s]"], rows,
+    tex.table(["Band", "PRN", "Messages decoded", "Ephemeris",
+               # "First valid (local time, UTC$-$3)"
+               "First valid (" + local_time_label(start_utc).replace(chr(0x2212), "$-$").replace(" (", ", "),
+               "TOW [s]"], rows,
               "Telemetry decoder: " + ", ".join(message_kind[b[0]] for b in bands) + " decoded, ephemeris "
               "obtained, and the first valid time of week.")
 
 
 # ------------------------------------------------------------------------------------------- 6. observables
-def stage_observables(tex, out, run_dir, bands):
+def stage_observables(tex, out, run_dir, bands, start_utc, duration):
     tex.para("Observables.", "Pseudorange, carrier phase and Doppler of every channel at common receiver epochs.")
     path = run_dir / "observables.mat"
     if not path.exists():
@@ -591,9 +668,12 @@ def stage_observables(tex, out, run_dir, bands):
     obs = load_observables(path, n)
     t = obs["RX_time"].max(axis=0)
     valid = obs["Flag_valid_pseudorange"] > 0
-    t0 = t[t > 0].min() if np.any(t > 0) else 0
+    # receiver time of week -> seconds since the recording's first sample, as the other stages' time axes
+    start_and_period = tow_at_recording_start(obs)
+    t0 = start_and_period[0] if start_and_period else 0  # None: no valid epoch, nothing is plotted
     chan_band = [band_of_channel(bands, ch) for ch in range(n)]
-    fig, axes = plt.subplots(1, 2, figsize=(FIG_W, 2.8))
+    fig, axes = plt.subplots(1, 2, figsize=(FIG_W, 2.8), layout="constrained")
+    fig.get_layout_engine().set(w_pad=0.02, h_pad=0.02, wspace=0.02)
     per = {}
     for ch in range(n):
         for e in np.flatnonzero(valid[ch]):
@@ -603,8 +683,9 @@ def stage_observables(tex, out, run_dir, bands):
         ep = np.array(sorted(per[k]))
         axes[0].plot(t[ep] - t0, np.full(ep.size, i), "|", color=BAND_COLOR[k[0]], ms=3)
     axes[0].set(yticks=range(len(keys)), yticklabels=[f"{BAND_LABEL[b]} {p}" for b, p in keys],
-                xlabel="time [s]", title="valid pseudoranges")
+                xlabel=CLOCK_LABEL, title="valid pseudoranges")
     axes[0].tick_params(axis="y", labelsize=5)
+    clock_time_axis(axes[0], start_utc, duration)
     # the run's dual-frequency pairs, e.g. GPS L1 C/A -> L5, or Galileo E1 -> E5a
     run_signals = [b[0] for b in bands]
     pairs = [(first, second) for first, second in BAND_PAIRS if first in run_signals and second in run_signals]
@@ -622,11 +703,13 @@ def stage_observables(tex, out, run_dir, bands):
                          f"{100 * ep.size / len(t):.0f}", f"{d.mean():.2f}", f"{d.std():.2f}", f"{drift:.4f}"])
     pair_names = " / ".join(f"{BAND_LABEL[second]} $-$ {BAND_LABEL[first]}" for first, second in pairs)
     if pairs:
-        axes[1].set(xlabel="time [s]", ylabel="pseudorange difference [m]", title=pair_names)
+        axes[1].set(xlabel=CLOCK_LABEL, ylabel="pseudorange difference [m]", title=pair_names)
         axes[1].title.set_fontsize(7)
+        clock_time_axis(axes[1], start_utc, duration)
         if rows:
-            axes[1].legend(fontsize=5, ncol=3, title="PRN", title_fontsize=5, markerscale=5)
-    fig.tight_layout()
+            # outside the axes, on their right, so it hides no point
+            axes[1].legend(fontsize=5, ncol=1 if len(rows) <= 12 else 2, title="PRN", title_fontsize=5,
+                           markerscale=5, loc="center left", bbox_to_anchor=(1.02, 0.5), frameon=False)
     tex.figure(savefig(fig, out, "observables", tex), "Observables: epochs with a valid pseudorange per band and "
                "satellite, and the difference between the two bands' pseudoranges of the same satellite (a constant "
                "receiver inter-band bias, the same for every satellite, plus the slowly varying ionospheric delay).")
@@ -689,8 +772,9 @@ def pvt_solutions(run_dir, bands, obs, values):
     return gnss_sdr, spp, spp_epochs
 
 
-def pvt_figure(label, enu, t, t0, n_total):
-    """Horizontal error scatter about the surveyed antenna, beside the E/N/U errors versus time."""
+def pvt_figure(label, enu, t, tow_start, duration, start_utc):
+    """Horizontal error scatter about the surveyed antenna, beside the E/N/U errors versus the local clock time
+    (tow_start: time of week at the recording's first sample; None: versus the time since the first fix)."""
     label = label.replace("\\_", "_")  # the label is LaTeX for the report's tables, plain text in the figure
     fig = plt.figure(figsize=(FIG_W, 2.3))
     gs = fig.add_gridspec(1, 2, width_ratios=[1, 1.7])
@@ -699,10 +783,15 @@ def pvt_figure(label, enu, t, t0, n_total):
     if len(enu):
         ax_h.plot(enu[:, 0], enu[:, 1], ".", ms=1.5, alpha=0.5, color="C0", label=label)
         lim = max(5, 1.2 * np.percentile(np.abs(enu[:, :2]), 95))
-        tt = np.asarray(t, dtype=float) - t0
+        tt = np.asarray(t, dtype=float) - (tow_start if tow_start is not None else float(np.min(t)))
         for k, comp in enumerate("ENU"):
             ax.plot(tt, enu[:, k], lw=0.6, color=["C0", "C1", "C2"][k], label=comp)
-    ax.set(xlabel="time [s]", ylabel="error [m]", title=label, xlim=(0, n_total or None))
+    ax.set(ylabel="error [m]", title=label)
+    if tow_start is not None:
+        ax.set(xlabel=CLOCK_LABEL)
+        clock_time_axis(ax, start_utc, duration)
+    else:
+        ax.set(xlabel="time since the first fix [s]")
     ax.title.set_fontsize(7)
     ax.legend(fontsize=5, ncol=3, loc="upper right")
     ax_h.plot(0, 0, "k+", ms=8, mew=1.5, label="surveyed antenna")
@@ -741,22 +830,24 @@ PVT_STATS_CAPTION = ("PVT: position error statistics with respect to the surveye
                      "precision; \\% of the run's seconds with a position; {rate}).")
 
 
-def stage_pvt(tex, spp_tex, out, run_dir, bands, obs, values):
+def stage_pvt(tex, spp_tex, out, run_dir, bands, obs, values, start_utc, duration):
     """PVT of GNSS-SDR's own solution into tex (results.tex) and, when gnss_spp_lib.py solves the run, of its
     solution into spp_tex (results_spp.tex), each a PVT block of its own."""
     intro = ("Position from the pseudoranges and the decoded ephemeris, compared with the surveyed antenna "
              f"position ({ANTENNA_LLH[0]}$^\\circ$, {ANTENNA_LLH[1]}$^\\circ$, {ANTENNA_LLH[2]}~m).")
     gnss_sdr, spp, spp_epochs = pvt_solutions(run_dir, bands, obs, values)
     rx = obs["RX_time"].max(axis=0) if obs is not None else np.zeros(0)
-    t0 = rx[rx > 0].min() if np.any(rx > 0) else min((s[2][0] for s in (gnss_sdr, spp) if s and len(s[2])), default=0)
     n_total = int(np.ptp(rx[rx > 0])) if np.any(rx > 0) else 0
+    # the time axis: seconds since the recording's first sample, the observables covering the whole recording
+    start_and_period = tow_at_recording_start(obs) if obs is not None else None
+    tow_start = start_and_period[0] if start_and_period else None
 
     tex.para("PVT.", intro)
     if gnss_sdr:
         caption = ("PVT: position error of GNSS-SDR's own RTKLIB solution with respect to the surveyed antenna position"
                    + ("" if values.get("PVT.iono_model") == "Iono-Free-LC" else
                       " (single frequency, broadcast ionosphere model)") + ".")
-        tex.figure(savefig(pvt_figure(*gnss_sdr, t0, n_total), out, "pvt", tex), caption)
+        tex.figure(savefig(pvt_figure(*gnss_sdr, tow_start, duration, start_utc), out, "pvt", tex), caption)
         tex.table_t(PVT_STATS_HEADER, [stats_row(*gnss_sdr, n_total)],
                     PVT_STATS_CAPTION.format(rate="GNSS-SDR outputs several solutions per second"))
     else:
@@ -764,7 +855,7 @@ def stage_pvt(tex, spp_tex, out, run_dir, bands, obs, values):
 
     if spp:
         spp_tex.para("PVT.", intro)
-        spp_tex.figure(savefig(pvt_figure(*spp, t0, n_total), out, "pvt_spp", spp_tex),
+        spp_tex.figure(savefig(pvt_figure(*spp, tow_start, duration, start_utc), out, "pvt_spp", spp_tex),
                        "PVT: position error of the gnss\\_spp\\_lib.py solution with respect to the surveyed antenna "
                        "position: computed from GNSS-SDR's observables and decoded GPS ephemeris, removing the "
                        "ionospheric delay with the second band (pseudoranges carrier-smoothed over 100~s).")
@@ -787,6 +878,7 @@ def main():
     results = out / (f"results_{args.tag}.tex" if args.tag else "results.tex")
     results_spp = results.with_name(results.stem + "_spp.tex")
     metas = read_archive_meta(archive)
+    start_utc, duration = recording_start(metas), recording_duration(metas)
     try:
         conf_name, values = conf_values(run_dir)
     except StopIteration:
@@ -814,10 +906,10 @@ def main():
             stage_source(tex, out, archive, metas, bands)
         stage_conditioner(tex, values, metas, bands)
         stage_acquisition(tex, out, run_dir, bands, fs)
-        stage_tracking(tex, out, run_dir, bands, fs)
-        stage_telemetry(tex, out, run_dir, bands, fs)
-        obs = stage_observables(tex, out, run_dir, bands)
-    stage_pvt(tex, spp_tex, out, run_dir, bands, obs, values)
+        stage_tracking(tex, out, run_dir, bands, fs, start_utc, duration)
+        stage_telemetry(tex, out, run_dir, bands, fs, start_utc, duration)
+        obs = stage_observables(tex, out, run_dir, bands, start_utc, duration)
+    stage_pvt(tex, spp_tex, out, run_dir, bands, obs, values, start_utc, duration)
     tex.write(results)
     if spp_tex.lines:
         spp_tex.write(results_spp)

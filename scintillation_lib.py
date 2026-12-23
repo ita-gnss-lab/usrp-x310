@@ -37,28 +37,35 @@ sigma_phi is reported, it does not decide the class.
 Outputs, one set per GNSS-SDR run, in --out (default report/gnss_sdr/<name>, beside gnss_sdr_out2tex.py's):
   - scintillation.json: per band and satellite, the 60-s S4 / sigma_phi / C/N0 / elevation, the sliding-window
     curves, and the run's class (null when no satellite could be classified: unknown, never "no scintillation")
-  - scintillation.jpg: S4 and sigma_phi versus time, per band and satellite
+  - scintillation.jpg: S4 and sigma_phi versus the station's local clock time (hh:mm:ss), per band and satellite
   - scintillation.tex: that figure and the run's class, \\input under the "Scintillation Indices" subsubsection of
     the recording's RCx subsection (report_lib.session_subsection_tex, which also gives the recording's class)
 A further run of the same recording (--tag, e.g. galileo) writes scintillation_<tag>.json/.tex and
 <tag>_scintillation.jpg. A summary is printed. It needs the run's tracking dumps (trk_*.mat), which
 systemd/x310-record.sh deletes once the run is processed: run it before that.
 
+The clock time comes from the recording's metadata (--recording); without it, from the time stamp in the run's
+name, which is when the recording was started, a few seconds before its first sample.
+
 Examples (a recording's GPS run, then its Galileo run):
-  uv run scintillation_lib.py gnss_sdr_output/x310_20261022T190000Z
-  uv run scintillation_lib.py gnss_sdr_output/x310_20261022T190000Z_galileo --tag galileo
+  uv run scintillation_lib.py gnss_sdr_output/x310_20261022T190000Z --recording recordings/x310_20261022T190000Z.sigmf
+  uv run scintillation_lib.py gnss_sdr_output/x310_20261022T190000Z_galileo --tag galileo \
+      --recording recordings/x310_20261022T190000Z.sigmf
 """
 
 import argparse
 import json
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
+from scipy.ndimage import median_filter
 from scipy.signal import butter, sosfiltfilt
 
-from gnss_sdr_out2tex import (ANTENNA_LLH, BAND_LABEL, FIG_DPI, FIG_FORMAT, FIG_JPEG_QUALITY, FIG_W, LOCK_OK,
-                              band_of_channel, bands_of, conf_values, load_mat)
+from gnss_sdr_out2tex import (ANTENNA_LLH, BAND_LABEL, CLOCK_LABEL, FIG_DPI, FIG_FORMAT, FIG_JPEG_QUALITY, FIG_W,
+                              LOCK_OK, band_of_channel, bands_of, clock_time_axis, conf_values, load_mat,
+                              local_time_label, read_archive_meta, recording_duration, recording_start)
 import matplotlib.pyplot as plt  # noqa: E402 (after gnss_sdr_out2tex, which selects the Agg backend and the style)
 from gnss_spp_lib import enu_matrix, llh_to_ecef, load_lnav_ephemeris, load_observables, sat_position
 
@@ -92,7 +99,28 @@ def parse_args():
                         help="output directory (default: <tex root>/gnss_sdr/<name>)")
     parser.add_argument("--tex-root", type=Path, default=Path("report"),
                         help="directory main.tex is compiled in; the figure path in scintillation.tex is relative to it")
+    parser.add_argument("--from-json", action="store_true",
+                        help="redraw the figure and .tex from the run's existing scintillation[_<tag>].json in --out "
+                             "instead of computing the indices (no tracking dumps needed): S4 and the class as saved, "
+                             "sigma_phi recomputed from the run's observables when they exist")
+    parser.add_argument("--recording", type=Path, default=None,
+                        help="the recording's .sigmf archive, for the UTC time of its first sample (the figure's clock "
+                             "time; default: the time stamp in the run's name, a few seconds earlier)")
     return parser.parse_args()
+
+
+def start_of_recording(recording, run_name):
+    """(UTC time of the recording's first sample, its duration [s] or None): from its SigMF metadata, or else the time
+    stamp in the run's name (x310_<yyyymmdd>T<hhmmss>Z, when x310-record.sh started the recording, a few seconds
+    before its first sample) and no duration."""
+    if recording is not None:
+        metas = read_archive_meta(recording)
+        return recording_start(metas), recording_duration(metas)
+    match = re.match(r"x310_(\d{8}T\d{6})Z", run_name)
+    if not match:
+        raise SystemExit(f"error: no time stamp in the run's name {run_name!r}; give --recording")
+    print("warning: no --recording; clock time from the run's name, a few seconds before the first sample")
+    return datetime.strptime(match.group(1), "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc), None
 
 
 # ------------------------------------------------------------------------------------------------- helpers
@@ -301,10 +329,14 @@ def sigma_phi_series(times, phase, reference_times, reference_phase, period, win
         return []
     common_times = common * period
     difference = phase[own_index] - reference_phase[reference_index]  # Eq. (15): the receiver clock cancels
-    # stretches without gaps or cycle slips (a jump of the epoch-to-epoch phase change from its 0.5-s moving mean)
+    # stretches without gaps or cycle slips. A slip: the phase change between consecutive epochs departing from the
+    # one the local phase rate (median over 0.5 s) predicts for the time between them. Comparing the change itself,
+    # not the rate, made every short gap (GNSS-SDR can flag a few epochs invalid every few seconds) a jump of
+    # Doppler difference x gap, and a moving mean spread each one over its 25 neighbours: no 60-s stretch was left
     step = np.diff(difference)
-    local_mean = np.convolve(step, np.ones(25) / 25, mode="same")
-    is_break = (np.diff(common_times) > MAX_GAP_S) | (np.abs(step - local_mean) > 2 * np.pi * CYCLE_SLIP_CYCLES)
+    time_steps = np.diff(common_times)
+    local_rate = median_filter(step / time_steps, size=25, mode="nearest")
+    is_break = (time_steps > MAX_GAP_S) | (np.abs(step - local_rate * time_steps) > 2 * np.pi * CYCLE_SLIP_CYCLES)
     edges = np.concatenate([[0], np.flatnonzero(is_break) + 1, [common.size]])
     detrended = np.full(common.size, np.nan)
     sos = butterworth("high", 1 / period)
@@ -314,7 +346,7 @@ def sigma_phi_series(times, phase, reference_times, reference_phase, period, win
         stretch_times = common_times[start:stop] - common_times[start]
         polynomial = np.polyfit(stretch_times, difference[start:stop], 3)  # geometry
         residual = difference[start:stop] - np.polyval(polynomial, stretch_times)
-        detrended[start:stop] = sosfiltfilt(sos, residual)
+        detrended[start:stop] = filter_on_grid(stretch_times, residual, sos, period)  # across short gaps too
     series = []
     for start in window_starts(common_times[0], common_times[-1] + period, window_step):
         in_window = np.isfinite(detrended) & (common_times >= start) & (common_times < start + INDEX_WINDOW_S)
@@ -400,6 +432,40 @@ def process_run(run_dir):
     return run_title, results
 
 
+def refresh_sigma_phi(run_dir, satellites):
+    """Recompute sigma_phi (60-s windows and sliding curve) of satellites, as saved in a scintillation.json, from the
+    run's observables, which systemd/x310-record.sh keeps (unlike the tracking dumps S4 needs). The class depends on
+    S4 only and stays as saved. Returns satellites unchanged without observables."""
+    _, conf = conf_values(run_dir)
+    bands = bands_of(conf)
+    observables = load_run_observables(run_dir, bands)
+    if observables is None:
+        return satellites
+    phases = carrier_phases(observables, bands)
+    references = reference_satellites(phases, elevation_function(run_dir, observables)) if phases else {}
+    band_of_label = {label: band for band, label in BAND_LABEL.items() if band in references}
+    for satellite in satellites:
+        band = band_of_label.get(satellite["band"])
+        prn = int(satellite["satellite"][1:])
+        reference = references.get(band)
+        satellite["is_phase_reference"] = bool(reference == prn)
+        has_sigma_phi = (band, prn) in phases and reference is not None and reference != prn
+
+        def sigma_phi_by_start(step):
+            if not has_sigma_phi:
+                return {}
+            return dict(sigma_phi_series(*phases[(band, prn)], *phases[(band, reference)], observables["period"], step))
+
+        windows_sigma_phi, sliding_sigma_phi = sigma_phi_by_start(INDEX_WINDOW_S), sigma_phi_by_start(SLIDING_STEP_S)
+        for window in satellite["windows"]:
+            value = windows_sigma_phi.get(window["start_s"])
+            window["sigma_phi_rad"] = None if value is None else round(value, 4)
+        curve = satellite["curve"]
+        curve["sigma_phi_rad"] = [None if (value := sliding_sigma_phi.get(time - INDEX_WINDOW_S / 2)) is None
+                                  else round(value, 4) for time in curve["time_s"]]
+    return satellites
+
+
 def run_class(satellites):
     """Highest class of the classified satellites; None (unknown) when none could be classified (no tracking dumps,
     or none above the masks). report_lib.roll_temporary_window deletes an unknown recording like a "no scintillation"
@@ -408,8 +474,8 @@ def run_class(satellites):
 
 
 # ---------------------------------------------------------------------------------------------------- report
-def scintillation_figure(satellites):
-    """S4 (top row) and sigma_phi (bottom row) versus time, one column per band, one colour per satellite: solid
+def scintillation_figure(satellites, start_utc, duration):
+    """S4 (top row) and sigma_phi (bottom row) versus the local clock time, one column per band, one colour per satellite: solid
     where the window counts for the class, dotted where the satellite is below the elevation or C/N0 mask."""
     bands = list(dict.fromkeys(s["band"] for s in satellites))
     # constrained layout: it makes room for the legends below the axes while keeping the subplots close together
@@ -435,16 +501,17 @@ def scintillation_figure(satellites):
             s4_axis.annotate(name, (1, threshold), xycoords=("axes fraction", "data"), xytext=(-2, 2),
                              textcoords="offset points", ha="right", fontsize=5, color="gray")
         s4_axis.set(title=band, ylabel="$S_4$", ylim=(0, max(0.6, s4_axis.get_ylim()[1])))
-        sigma_phi_axis.set(xlabel="time [s]", ylabel="$\\sigma_\\phi$ [rad]")
+        sigma_phi_axis.set(xlabel=CLOCK_LABEL, ylabel="$\\sigma_\\phi$ [rad]")
         sigma_phi_axis.set_ylim(bottom=0)
         # below the column, outside the axes: inside them it hid the curves
         handles, labels = s4_axis.get_legend_handles_labels()
         sigma_phi_axis.legend(handles, labels, fontsize=5, ncol=3, title="satellite", title_fontsize=5,
                               loc="upper center", bbox_to_anchor=(0.5, -0.24), frameon=False)
+    clock_time_axis(axes, start_utc, duration)
     return fig
 
 
-def write_report(out, tex_root, tag, run_title, satellites):
+def write_report(out, tex_root, tag, run_title, satellites, start_utc, duration):
     """scintillation[_<tag>].tex (the figure and the run's class) and its figure, in out."""
     figure_path = out / (f"{tag}_scintillation.{FIG_FORMAT}" if tag else f"scintillation.{FIG_FORMAT}")
     tex_path = out / (f"scintillation_{tag}.tex" if tag else "scintillation.tex")
@@ -452,7 +519,7 @@ def write_report(out, tex_root, tag, run_title, satellites):
     if not any(s["curve"]["time_s"] for s in satellites):
         lines.append("\\textit{Not produced: no satellite tracked long enough for a 60-s index.}")
     else:
-        fig = scintillation_figure(satellites)
+        fig = scintillation_figure(satellites, start_utc, duration)
         fig.savefig(figure_path, dpi=FIG_DPI, pil_kwargs={"quality": FIG_JPEG_QUALITY, "optimize": True,
                                                           "progressive": True})
         plt.close(fig)
@@ -462,7 +529,9 @@ def write_report(out, tex_root, tag, run_title, satellites):
         lines += [f"Severity class of this run: \\textbf{{{recording_class or 'unknown'}}}"
                   + ("" if recording_class else " (no satellite above the masks)") + ".",
                   r"\begin{figure}[H]", r"  \centering", f"  \\includegraphics[width=\\linewidth]{{{figure_reference}}}",
-                  f"  \\caption{{Scintillation indices of the {run_title} run versus time (centre of the 60-s window, "
+                  f"  \\caption{{Scintillation indices of the {run_title} run versus the "
+                  f"{local_time_label(start_utc).replace(chr(0x2212), '$-$').removesuffix(')')}; "
+                  f"centre of the 60-s window, "
                   f"stepped by 1~s): amplitude $S_4$ (top; dashed: the moderate and strong class thresholds) and "
                   f"phase $\\sigma_\\phi$ (bottom, relative to the band's phase reference satellite, ref., which has "
                   f"none). Solid: windows that count for the severity class (elevation $\\geq "
@@ -477,12 +546,17 @@ def main():
     name = args.run_dir.name.removesuffix(f"_{args.tag}") if args.tag else args.run_dir.name
     out = args.out or args.tex_root / "gnss_sdr" / name
     out.mkdir(parents=True, exist_ok=True)
-    run_title, satellites = process_run(args.run_dir)
-    recording_class = run_class(satellites)
+    start_utc, duration = start_of_recording(args.recording, args.run_dir.name)
     json_path = out / (f"scintillation_{args.tag}.json" if args.tag else "scintillation.json")
+    if args.from_json:
+        saved = json.loads(json_path.read_text())
+        run_title, satellites = saved["title"], refresh_sigma_phi(args.run_dir, saved["satellites"])
+    else:
+        run_title, satellites = process_run(args.run_dir)
+    recording_class = run_class(satellites)
     json_path.write_text(json.dumps({"run": args.run_dir.name, "title": run_title, "class": recording_class,
-                                     "satellites": satellites}, indent=1))
-    tex_path = write_report(out, args.tex_root, args.tag, run_title, satellites)
+                                     "start_utc": start_utc.isoformat(), "satellites": satellites}, indent=1))
+    tex_path = write_report(out, args.tex_root, args.tag, run_title, satellites, start_utc, duration)
 
     print(f"{'band':7} {'sat':4} {'K':>2} {'class':16} 60-s windows: S4 / sigma_phi [rad] / C/N0 [dB-Hz] / elev [deg]")
     for s in satellites:

@@ -96,8 +96,8 @@ process_recording() {
         --out "$REPORT_DIR/$name" --tex-root "$REPO_DIR/report" "${tex_args[@]}" \
         || { echo "warning: report figures of $run failed"; return 0; }
     # before the tracking dumps it needs are deleted below
-    "$UV_BIN" run scintillation_lib.py "$REPO_DIR/gnss_sdr_output/$run" --out "$REPORT_DIR/$name" \
-        --tex-root "$REPO_DIR/report" "${tex_args[@]}" \
+    "$UV_BIN" run scintillation_lib.py "$REPO_DIR/gnss_sdr_output/$run" --recording "$archive" \
+        --out "$REPORT_DIR/$name" --tex-root "$REPO_DIR/report" "${tex_args[@]}" \
         || echo "warning: scintillation indices of $run failed"
     find "$REPO_DIR/gnss_sdr_output/$run" -maxdepth 1 \( -name 'trk_*' -o -name 'tlm_*' -o -name 'acq_*.mat' \
         -o -name '*.dat' \) -delete
