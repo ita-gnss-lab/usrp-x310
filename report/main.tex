@@ -475,7 +475,7 @@ Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when rec
         day letter headings,
         execute before day scope={%
           \ifdate{equals=2026-12-23}{%
-            \tikzset{every day/.append style={fill=blue!40, text=black, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!40, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
         },
         execute after day scope={%
@@ -1261,6 +1261,61 @@ Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC0-sol0, w
 \subsubsection{RC0-sol2}
 A further GNSS-SDR run of the same recording; its signal source is shown in RC0-sol0.
 \input{gnss_sdr/x310_20261223T000004Z/results_galileo.tex}
+
+
+\subsection{RC1}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{Parameter} & \textbf{Channel 0} & \textbf{Channel 1} \\
+    \hline
+    Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-12-23 00:32:04 UTC} \\
+    \hline
+    Frequency & 1575.420 MHz (L1) & 1227.600 MHz (L2) \\
+    \hline
+    Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
+    \hline
+    Sample rate & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{4.000 MS/s} \\
+    \hline
+    Sample type & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{signed complex 16-bit samples (I+Q), little-endian, as received from the X310 (sc16)} \\
+    \hline
+    Gain & 25.0 dB & 25.0 dB \\
+    \hline
+    Antenna & RX1 & RX2 \\
+    \hline
+    File size & 4800.0 MB & 4800.0 MB \\
+    \hline
+    Samples written & 1,200,000,000 & 1,200,000,000 \\
+    \hline
+    Lost samples & 0 & 0 \\
+    \hline
+    Clock source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{external} \\
+    \hline
+    Time source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{internal} \\
+    \hline
+    Motherboard & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{USRP X310} \\
+    \hline
+    Daughterboard & TwinRX RX0 & TwinRX RX1 \\
+    \hline
+    Recorder & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{UHD Python API} \\
+    \hline
+    GNSS-SDR configuration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{\texttt{l1ca16bits4msps\_l2c16bits4msps.conf}} \\
+    \hline
+  \end{tabular}
+  \caption{Metadata for recording \texttt{x310\_20261223T003158Z}, captured starting 2026-12-23T00:32:04.041675Z.}
+\end{table}
+
+\subsubsection{Scintillation Indices}
+Severity class of the recording (the highest of its runs, Table~\ref{tab:scintillation-classes}): \textbf{no scintillation}.
+\input{gnss_sdr/x310_20261223T003158Z/scintillation.tex}
+
+\subsubsection{RC1-sol0}
+\input{gnss_sdr/x310_20261223T003158Z/results.tex}
+
+\subsubsection{RC1-sol1}
+Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\input{gnss_sdr/x310_20261223T003158Z/results_spp.tex}
 
 \part{Permanent scintillating data}
 \label{part:permanent}
