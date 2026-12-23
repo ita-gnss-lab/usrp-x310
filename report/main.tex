@@ -464,7 +464,29 @@ Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when rec
     %   if (Saturday) [red];
   \end{tikzpicture}
   &
-  % PLACEHOLDER
+    \begin{tikzpicture}[day xshift=3ex, day yshift=3ex]
+    % month title and weekday-initials header, placed manually (one calendar
+    % "row" apart each) since the built-in month label collides with a header row
+    \calendar[dates=2026-12-01 to 2026-12-last,
+        week list,
+        month label above centered,
+        day xshift = 0.6cm,
+        day headings=gray,
+        day letter headings,
+        execute before day scope={%
+          \ifdate{equals=2026-12-23}{%
+            \tikzset{every day/.append style={fill=blue!40, text=black, shape=rectangle, inner sep=2pt}}%
+          }{}%
+        },
+        execute after day scope={%
+          \ifdate{equals=2026-12-23}{%
+            \tikzset{every day/.style={anchor=base east}}%
+          }{}%
+        }]
+        ;
+    %   if (Sunday) [red]
+    %   if (Saturday) [red];
+  \end{tikzpicture}
   &
   % PLACEHOLDER
   \\[2ex]
@@ -1177,6 +1199,68 @@ A further GNSS-SDR run of the same recording; its signal source is shown in RC0-
 \subsubsection{RC1-sol1}
 Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
 \input{gnss_sdr/x310_20261026T193001Z/results_spp.tex}
+
+
+\section{Records on 23/12/2026 \texorpdfstring{\textbf{(0 with scintillation)}}{(0 with scintillation)}}
+
+\subsection{RC0}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{Parameter} & \textbf{Channel 0} & \textbf{Channel 1} \\
+    \hline
+    Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-12-23 00:00:11 UTC} \\
+    \hline
+    Frequency & 1575.420 MHz (L1) & 1176.450 MHz (L5) \\
+    \hline
+    Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
+    \hline
+    Sample rate & 4.000 MS/s & 20.000 MS/s \\
+    \hline
+    Sample type & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{signed complex 8-bit samples (I+Q), converted on the host from the X310's sc16} \\
+    \hline
+    Gain & 25.0 dB & 25.0 dB \\
+    \hline
+    Antenna & RX1 & RX2 \\
+    \hline
+    File size & 2400.0 MB & 12000.0 MB \\
+    \hline
+    Samples written & 1,200,000,000 & 6,000,000,000 \\
+    \hline
+    Lost samples & 0 & 0 \\
+    \hline
+    Clock source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{external} \\
+    \hline
+    Time source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{internal} \\
+    \hline
+    Motherboard & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{USRP X310} \\
+    \hline
+    Daughterboard & TwinRX RX0 & TwinRX RX1 \\
+    \hline
+    Recorder & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{UHD Python API} \\
+    \hline
+    GNSS-SDR configuration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{\texttt{l1ca8bits4msps\_l5\_8bits20msps.conf}, \texttt{e1\_8bits4msps\_e5a\_8bits20msps.conf}} \\
+    \hline
+  \end{tabular}
+  \caption{Metadata for recording \texttt{x310\_20261223T000004Z}, captured starting 2026-12-23T00:00:11.586068Z.}
+\end{table}
+
+\subsubsection{Scintillation Indices}
+Severity class of the recording (the highest of its runs, Table~\ref{tab:scintillation-classes}): \textbf{no scintillation}.
+\input{gnss_sdr/x310_20261223T000004Z/scintillation.tex}
+\input{gnss_sdr/x310_20261223T000004Z/scintillation_galileo.tex}
+
+\subsubsection{RC0-sol0}
+\input{gnss_sdr/x310_20261223T000004Z/results.tex}
+
+\subsubsection{RC0-sol1}
+Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC0-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\input{gnss_sdr/x310_20261223T000004Z/results_spp.tex}
+
+\subsubsection{RC0-sol2}
+A further GNSS-SDR run of the same recording; its signal source is shown in RC0-sol0.
+\input{gnss_sdr/x310_20261223T000004Z/results_galileo.tex}
 
 \part{Permanent scintillating data}
 \label{part:permanent}
