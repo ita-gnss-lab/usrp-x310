@@ -35,7 +35,7 @@ Raw I/Q samples of each channel analysed within the window [10, 10.5]~s after th
 
 \footnotetext{Headroom $= A/\sigma$, where $A$ is the full scale of the sample format (127 for 8-bit, 32767 for 16-bit) and $\sigma$ the standard deviation of the I and Q samples together (both in file units, over the analysed window). For Gaussian noise, the fraction of clipped values is $2Q(A/\sigma)$, with $Q$ the Gaussian tail function: e.g. 0.003\,\% at $4.2\sigma$.}
 
-\paragraph{Signal conditioner.}\mbox{}
+\paragraph{Signal conditioner.}Adapts the recorded samples to the internal complex stream of GNSS-SDR. The table lists, per channel, the recorded format, the data type adapter, the input filter, the resampling, and the sample rate before and after conditioning.
 
 
 \begin{table}[H]
@@ -89,7 +89,7 @@ Two-dimensional search over code delay and Doppler (one channel per band dumped;
 
 \footnotetext{Margin of the band's strongest detection: the largest acquisition test statistic among the detected attempts (the correlation peak of the delay--Doppler grid, normalised by the power of the input samples searched, i.e. the noise power, since GNSS signals are below the noise) divided by the detection threshold, which GNSS-SDR derives from the configured probability of false alarm. A value of 1 is right at the detection limit; e.g. 2.5 means the peak cleared the threshold 2.5 times over.}
 
-\paragraph{Tracking.}\mbox{}
+\paragraph{Tracking.}Code (DLL) and carrier (PLL) tracking loop performance for each acquired satellite. The results show the carrier-to-noise density ratio and carrier Doppler per satellite, the loop errors, the prompt correlator outputs of the strongest satellite per band, and a per-channel summary of lock and loop-error statistics.
 
 
 \begin{figure}[H]
@@ -142,7 +142,7 @@ Two-dimensional search over code delay and Doppler (one channel per band dumped;
   \caption{Tracking: per channel and satellite (phase-locked: carrier lock test $> 0.8$; loop error standard deviations while phase-locked).}
 \end{table}
 
-\paragraph{Telemetry decoder.}\mbox{}
+\paragraph{Telemetry decoder.}Decodes the navigation message of each tracked satellite, which gives the transmit time and the ephemeris. The results show when each satellite first delivered a valid transmit time, and a per-satellite summary of the decoded messages, the ephemeris, and the first valid time of week.
 
 
 \begin{figure}[H]

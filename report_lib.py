@@ -33,7 +33,7 @@ TEMPORARY_CALENDAR_CAPTION = "Temporary recording calendar."
 TEMPORARY_CALENDAR_LABEL = "tab:temporary-calendar"
 PERMANENT_CALENDAR_CAPTION = "Permanent recording calendar."
 PERMANENT_CALENDAR_LABEL = "tab:permanent-calendar"
-BAND_NAMES = {1575.42: "L1", 1227.60: "L2", 1176.45: "L5"}  # GPS carrier [MHz] -> band name
+BAND_NAMES = {1575.42: "L1/E1", 1227.60: "L2", 1176.45: "L5/E5a"}  # carrier [MHz] -> GPS/Galileo band name
 # scintillation_lib.SEVERITY_CLASSES' names, weakest first; a recording of one of PERMANENT_CLASSES is moved to the
 # permanent storage when it leaves the temporary window, any other (UNKNOWN_CLASS included) is deleted
 SEVERITY_CLASSES = ("no scintillation", "moderate", "strong")
@@ -44,7 +44,7 @@ NO_PERMANENT_RECORDING = "No recording has been classified and stored permanentl
 
 
 def freq_cell(freq_hz):
-    """'1575.420 MHz (L1)': the centre frequency, plus the GPS band name when it is one."""
+    """'1575.420 MHz (L1/E1)': the centre frequency, plus the GPS/Galileo band name when it is one."""
     mhz = freq_hz / 1e6
     band = BAND_NAMES.get(round(mhz, 2))
     return f"{mhz:.3f} MHz" + (f" ({band})" if band else "")

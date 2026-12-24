@@ -109,11 +109,11 @@ The recording is made automatically by a Linux service that follows these guidel
         \hline
         \textbf{Recording} & \textbf{Channel}\footnotemark & \textbf{Band} & \textbf{Freq. (MHz)} & \textbf{Rate (MS/s)} & \textbf{I/Q format} \\
         \hline
-        First (RC0) & ch0 & L1 & 1575.42 & 4 $\rightarrow$ 20 & 16 $\rightarrow$ 8-bit \\
+        First (RC0) & ch0 & L1/E1 & 1575.42 & 4 $\rightarrow$ 20 & 16 $\rightarrow$ 8-bit \\
         \cline{2-6}
-         & ch1 & L5 & 1176.45 & 20 & 16 $\rightarrow$ 8-bit \\
+         & ch1 & L5/E5a & 1176.45 & 20 & 16 $\rightarrow$ 8-bit \\
         \hline
-        Second (RC1) & ch0 & L1 & 1575.42 & 4 & 16-bit \\
+        Second (RC1) & ch0 & L1/E1 & 1575.42 & 4 & 16-bit \\
         \cline{2-6}
          & ch1 & L2 & 1227.60 & 4 & 16-bit \\
         \hline
@@ -170,7 +170,7 @@ tar -tvf recordings/x310_20261026T190001Z.sigmf | numfmt --field=3 --to=iec-i --
 -rw-r--r-- tapyu/tapyu   12GiB 2026-10-26 16:05 x310_20261026T190001Z/x310_20261026T190001Z_ch1.sigmf-data
 \end{codeblock}
 
-The collection file ties the two channels together, and each channel has its own metadata and data files. The data file sizes follow from the 300-s duration and the channel configuration of Table~\ref{tab:recording-profiles}: channel 0 (L1) holds $4~\text{MS/s} \times 300~\text{s} \times 2~\text{bytes} = 2.4$~GB, and channel 1 (L5) holds $20~\text{MS/s} \times 300~\text{s} \times 2~\text{bytes} = 12$~GB.
+The collection file ties the two channels together, and each channel has its own metadata and data files. The data file sizes follow from the 300-s duration and the channel configuration of Table~\ref{tab:recording-profiles}: channel 0 (L1/E1) holds $4~\text{MS/s} \times 300~\text{s} \times 2~\text{bytes} = 2.4$~GB, and channel 1 (L5/E5a) holds $20~\text{MS/s} \times 300~\text{s} \times 2~\text{bytes} = 12$~GB.
 
 \section{Preprocessing steps}\label{sec:preprocessing}
 
@@ -334,7 +334,7 @@ and their difference $\rho[b] = P[b] - \tilde P[b]$ is the raw signal intensity,
 \begin{equation}
   \bar\rho[b] = h[b] * \rho[b], \qquad \rho_\mathrm{det}[b] = \frac{\rho[b]}{\bar\rho[b]}.
 \end{equation}
-$\rho_\mathrm{det}[b]$ replaces $\rho[b]$ in the $S_4$ estimate below.
+The detrended intensity $\rho_\mathrm{det}[b]$ replaces $\rho[b]$ in the $S_4$ estimate below.
 
 \paragraph*{Ambient noise removal.} Even with a constant amplitude, the noise makes the estimated intensity fluctuate, which biases $S_4$ upwards. For a constant amplitude, this noise-induced index is \cite{wendlerScintillationProcessingSoftware2016}
 \begin{equation}
@@ -368,7 +368,7 @@ These terms are removed in three steps \cite{wendlerScintillationProcessingSoftw
   \item \textbf{Low-frequency component removal.} The remaining slow variations, which are not due to scintillation, are removed by a sixth-order Butterworth high-pass filter (a cascade of three second-order sections) with a 0.1~Hz cut-off frequency, and $\sigma_\phi$ is computed from its output.
 \end{enumerate}
 
-\section{Scintillation severity classes and permanent storage}
+\section{Detection logic and scintillation classes}
 \label{sec:scintillation-classes}
 
 The scintillation indices are compared with preset thresholds, which are empirical and vary with the application \cite{vandierendonckMeasuringIonosphericScintillation2004,jiaoComparisonEffectHighlatitude2015}. Three detection procedures are common in the literature \cite{lintyDetectionGNSSIonospheric2018}. In the \emph{hard} detection, scintillation is declared at epoch $n$ whenever $S_4[n] > \mathcal{T}_{S_4}$, where $\mathcal{T}_{S_4}$ is a preset threshold. This rule is simple, but it raises false alarms, because effects other than scintillation that make the signal amplitude fluctuate, mainly multipath, also increase $S_4$. This is particularly frequent for low-elevation satellites, whose $C/N_0$ is also lower. The \emph{semihard} detection reduces these false alarms by adding conditions on the satellite elevation $\theta_{\mathrm{el}}$ and on $C/N_0$, so that scintillation is declared at epoch $n$ if and only if
@@ -378,7 +378,7 @@ The scintillation indices are compared with preset thresholds, which are empiric
 \end{equation}
 The elevation mask removes most multipath-induced false alarms, and the $C/N_0$ threshold excludes noisy measurements. The elevation threshold is typically $\mathcal{T}_{\theta_{\mathrm{el}}} = 30^\circ$, and $\mathcal{T}_{C/N_0} = 37$~dB-Hz gives satisfactory results, although the latter depends on the receiver's $C/N_0$ estimator and has proven less discriminant than the elevation mask \cite{lintyDetectionGNSSIonospheric2018}. The third procedure, the \emph{manual} detection by visual inspection of $S_4$, $C/N_0$ and the satellite geometry, is the most accurate and is usually taken as the ground truth, but it is subjective, time consuming, and cannot run automatically \cite{lintyDetectionGNSSIonospheric2018}.
 
-This station uses the semihard detection of \eqref{eq:semihard-detection}, with $\mathcal{T}_{\theta_{\mathrm{el}}} = 30^\circ$, $\mathcal{T}_{C/N_0} = 37$~dB-Hz, and $\mathcal{T}_{S_4}$ set to the lower threshold of each severity class of Table~\ref{tab:scintillation-classes} (0.2 for moderate, 0.5 for strong) \cite{jiaoComparisonEffectHighlatitude2015}. To this end, $S_4$ is computed over a sliding 60-s window, moved in 1-s steps, which yields one $S_4$ value per second for each satellite and band. Each value is paired with the satellite elevation at the window centre and with the window's 60-s mean $C/N_0$, so that \eqref{eq:semihard-detection} is evaluated once per second. A value that fails the elevation or the $C/N_0$ condition is \emph{masked}. As a further temporal condition, a satellite reaches a class only when \eqref{eq:semihard-detection} holds with that class's $\mathcal{T}_{S_4}$ for at least 30 consecutive seconds \cite{jiaoHighLatitudeIonosphere2013,jiaoComparisonEffectHighlatitude2015}, \textit{i.e.}, in 30 consecutive overlapping windows, which together span about 90~s of signal ($29 + 60$~s), not $30 \times 60$~s. A masked value breaks the sequence, which restarts from zero. A recording takes the highest class reached by any of its satellites, bands and GNSS-SDR runs. It is classified as unknown when no satellite passes the masks. $\sigma_\phi$ is reported alongside $S_4$, but it does not decide the class, since it depends on the stability of the receiver's oscillator.
+This station uses the semihard detection of \eqref{eq:semihard-detection}, with $\mathcal{T}_{\theta_{\mathrm{el}}} = 30^\circ$, $\mathcal{T}_{C/N_0} = 37$~dB-Hz, and $\mathcal{T}_{S_4}$ set to the lower threshold of each severity class of Table~\ref{tab:scintillation-classes} (0.2 for moderate, 0.5 for strong) \cite{jiaoComparisonEffectHighlatitude2015}. To this end, $S_4$ is computed over a sliding 60-s window, moved in 1-s steps, which yields one $S_4$ value per second for each satellite and band. Each value is paired with the satellite elevation at the window centre and with the window's 60-s mean $C/N_0$, so that \eqref{eq:semihard-detection} is evaluated once per second. A value that fails the elevation or the $C/N_0$ condition is \emph{masked}. As a further temporal condition, named here the \emph{persistence}, a satellite reaches a class only when \eqref{eq:semihard-detection} holds with that class's $\mathcal{T}_{S_4}$ for at least 30 consecutive seconds \cite{jiaoHighLatitudeIonosphere2013,jiaoComparisonEffectHighlatitude2015}, \textit{i.e.}, in 30 consecutive overlapping windows, which together span about 90~s of signal ($29 + 60$~s). A masked value breaks the sequence, which restarts from zero. A recording takes the highest class reached by any of its satellites, bands and GNSS-SDR runs. It is classified as unknown when no satellite passes the masks. The phase index $\sigma_\phi$ is reported alongside $S_4$, but the former does not participate in the classification logic.
 
 \begin{table}[H]
   \centering
@@ -397,7 +397,7 @@ This station uses the semihard detection of \eqref{eq:semihard-detection}, with 
   \label{tab:scintillation-classes}
 \end{table}
 
-Thus, only the recordings with moderate or strong scintillation are kept: they are moved to the permanent storage, while the recordings with no scintillation, and those that could not be classified (unknown class: no satellite above the masks, or no scintillation indices), are deleted (Methodology, Part~\ref{part:data-collection}).
+Thus, only the recordings with moderate or strong scintillation are kept, \textit{i.e.}, they are moved to the permanent storage, while the recordings with no scintillation, and those that could not be classified (unknown class: no satellite above the masks, or no scintillation indices), are deleted (Methodology, Part~\ref{part:data-collection}).
 
 \newpage
 
@@ -519,7 +519,7 @@ Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when rec
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-10-08 22:26:37 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1176.450 MHz (L5) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1176.450 MHz (L5/E5a) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -567,7 +567,7 @@ Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when rec
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-10-13 21:57:56 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1176.450 MHz (L5) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1176.450 MHz (L5/E5a) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -613,7 +613,7 @@ Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when rec
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-10-13 22:08:41 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1176.450 MHz (L5) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1176.450 MHz (L5/E5a) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -661,7 +661,7 @@ Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when rec
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-10-22 19:00:06 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1176.450 MHz (L5) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1176.450 MHz (L5/E5a) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -720,7 +720,7 @@ A further GNSS-SDR run of the same recording; its signal source is shown in RC0-
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-10-22 19:30:07 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1227.600 MHz (L2) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1227.600 MHz (L2) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -776,7 +776,7 @@ Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, w
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-10-23 19:00:06 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1176.450 MHz (L5) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1176.450 MHz (L5/E5a) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -833,7 +833,7 @@ A further GNSS-SDR run of the same recording; its signal source is shown in RC0-
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-10-23 19:33:16 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1227.600 MHz (L2) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1227.600 MHz (L2) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -888,7 +888,7 @@ Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, w
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-10-24 19:00:07 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1176.450 MHz (L5) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1176.450 MHz (L5/E5a) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -945,7 +945,7 @@ A further GNSS-SDR run of the same recording; its signal source is shown in RC0-
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-10-24 19:30:07 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1227.600 MHz (L2) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1227.600 MHz (L2) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -1000,7 +1000,7 @@ Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, w
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-10-25 19:00:07 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1176.450 MHz (L5) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1176.450 MHz (L5/E5a) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -1057,7 +1057,7 @@ A further GNSS-SDR run of the same recording; its signal source is shown in RC0-
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-10-25 19:52:09 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1227.600 MHz (L2) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1227.600 MHz (L2) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -1112,7 +1112,7 @@ Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, w
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-10-26 19:00:08 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1176.450 MHz (L5) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1176.450 MHz (L5/E5a) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -1169,7 +1169,7 @@ A further GNSS-SDR run of the same recording; its signal source is shown in RC0-
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-10-26 19:30:07 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1227.600 MHz (L2) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1227.600 MHz (L2) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -1225,7 +1225,7 @@ Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, w
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-12-23 00:00:11 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1176.450 MHz (L5) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1176.450 MHz (L5/E5a) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -1285,7 +1285,7 @@ A further GNSS-SDR run of the same recording; its signal source is shown in RC0-
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-12-23 00:32:04 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1227.600 MHz (L2) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1227.600 MHz (L2) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -1342,7 +1342,7 @@ Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, w
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-12-24 00:00:10 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1176.450 MHz (L5) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1176.450 MHz (L5/E5a) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline
@@ -1402,7 +1402,7 @@ A further GNSS-SDR run of the same recording; its signal source is shown in RC0-
     \hline
     Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2026-12-24 00:30:10 UTC} \\
     \hline
-    Frequency & 1575.420 MHz (L1) & 1227.600 MHz (L2) \\
+    Frequency & 1575.420 MHz (L1/E1) & 1227.600 MHz (L2) \\
     \hline
     Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
     \hline

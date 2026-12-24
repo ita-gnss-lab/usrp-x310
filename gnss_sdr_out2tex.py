@@ -288,7 +288,7 @@ def stage_source(tex, out, archive, metas, bands):
         f_mhz = np.fft.fftshift(np.fft.fftfreq(nfft, 1 / fs)) / 1e6
         freq = metas[ch]["captures"][0]["core:frequency"] / 1e6
         band = BAND_NAMES.get(round(freq, 2))
-        tile = f"ch{ch} ({band})" if band else f"ch{ch}"  # e.g. "ch0 (L1)" in the tile titles
+        tile = f"ch{ch} ({band})" if band else f"ch{ch}"  # e.g. "ch0 (L1/E1)" in the tile titles
         ax = axes[i, 0]
         ax.plot(f_mhz, 10 * np.log10(psd + 1e-30), lw=0.6)
         ax.set(xlabel=f"frequency offset from {freq:.2f} MHz [MHz]", ylabel="PSD [dB/Hz, file units]",
@@ -350,7 +350,9 @@ def stage_source(tex, out, archive, metas, bands):
 
 # ------------------------------------------------------------------------------------ 2. signal conditioner
 def stage_conditioner(tex, values, metas, bands):
-    tex.para("Signal conditioner.")
+    tex.para("Signal conditioner.", "Adapts the recorded samples to the internal complex stream of GNSS-SDR. The table lists, per "
+             "channel, the recorded format, the data type adapter, the input filter, the resampling, and the "
+             "sample rate before and after conditioning.")
     internal = float(values.get("GNSS-SDR.internal_fs_sps", 0))
     rows = []
     for i in sorted(metas):
@@ -469,7 +471,10 @@ def losses_of_lock(run_dir):
 
 
 def stage_tracking(tex, out, run_dir, bands, fs, start_utc, duration):
-    tex.para("Tracking.")
+    tex.para("Tracking.", "Code (DLL) and carrier (PLL) tracking loop performance for each acquired satellite. The results "
+             "show the carrier-to-noise density ratio and carrier Doppler per satellite, the loop errors, the prompt "
+             "correlator outputs of the strongest satellite per band, and a per-channel summary of lock and loop-error "
+             "statistics.")
     trk = {}
     for p in run_dir.glob("trk_*_*.mat"):
         m = re.match(r"trk_(\w\w)_(\d+)\.mat$", p.name)
@@ -606,7 +611,9 @@ def nav_message_counts(run_dir):
 
 
 def stage_telemetry(tex, out, run_dir, bands, fs, start_utc, duration):
-    tex.para("Telemetry decoder.")
+    tex.para("Telemetry decoder.", "Decodes the navigation message of each tracked satellite, which gives the transmit time and the "
+             "ephemeris. The results show when each satellite first delivered a valid transmit time, and a "
+             "per-satellite summary of the decoded messages, the ephemeris, and the first valid time of week.")
     tlm = {}
     for p in run_dir.glob("tlm_*_*.mat"):
         m = re.match(r"tlm_(\w\w)_(\d+)\.mat$", p.name)
