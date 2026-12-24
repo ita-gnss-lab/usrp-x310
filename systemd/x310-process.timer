@@ -1,0 +1,12 @@
+[Unit]
+Description=Process the queued USRP X310 recordings at the end of the 21:00-23:00 recording window
+
+[Timer]
+# fallback: x310-record.sh starts the service itself after the day's last recording; this catches days with fewer
+# recordings (USRP off or detected late) and a start that failed. Nothing happens when the queue is empty
+OnCalendar=*-*-* 23:05:00
+AccuracySec=1min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=USRP X310 processing of the day's recordings (GNSS-SDR, report, push)
+
+[Service]
+Type=oneshot
+# the same state directory as x310-record.service: the queue (pending.txt), logs and locks
+StateDirectory=x310-recorder
+WorkingDirectory=/home/tapyu/git/usrp-x310
+ExecStart=/home/tapyu/git/usrp-x310/systemd/x310-process.sh
+# Last-resort kill of a hung run: 6 recordings take 9 GNSS-SDR runs (~20 min each recording) plus one report compile,
+# about 2.5 h
+TimeoutStartSec=5h

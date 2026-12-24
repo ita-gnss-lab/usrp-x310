@@ -1,12 +1,12 @@
 [Unit]
-Description=Trigger x310-report.service every 15 days since it last ran
+Description=Trigger x310-report.service every 5 days since it last ran
 
 [Timer]
-# Relative, not calendar-based: fires exactly 15 days after the previous
+# Relative, not calendar-based: fires exactly 5 days after the previous
 # run (send_whatsapp_msg.py's own "since the last report" window matches this
 # exactly), rather than approximating with day-of-month arithmetic.
 OnBootSec=15min
-OnUnitActiveSec=15d
+OnUnitActiveSec=5d
 Persistent=true
 
 [Install]

@@ -89,31 +89,31 @@ The recording is made automatically by a Linux service that follows these guidel
     \item Every day, the program starts within the time range [9PM, 11PM] (local time), i.e., the post-sunset hours in which equatorial plasma bubbles cause scintillation at low latitudes.
     \item It senses whether the USRP is detectable via \texttt{uhd\_find\_devices --args=``addr=192.168.10.2''}.
     \item If not found, it exits silently and senses again in intervals of 15 min.
-    \item Once found, two recordings are made, each with a duration of 5 minutes (300 s). The first recording (RC0) happens right after the USRP is detected, and the second recording (RC1 ) is made 30 min after the first one. After that, no more recordings are made for that day.
-    \item Every recording has two channels (ch0 and ch1), one per GNSS band. The two daily recordings, however, cover distinct band combinations and operate their own sampling rate, as shown in Table~\ref{tab:recording-profiles}. Every channel uses a gain of 25~dB.
-    \item RC0 and RC1 are saved as separated SigMF archives. See Section~\ref{sec:sigmf} for details.
-    \item Each recording is processed by the GNSS-SDR\footnote{\url{https://gnss-sdr.org}, v0.0.20.} software receiver right after it is made. The final PVT solutions obtained from each recording are listed in Table~\ref{tab:pvt-solutions}.
+    \item Once found, six recordings (RC0 to RC5) are made, each with a duration of 5 minutes (300 s). The first recording (RC0) happens right after the USRP is detected, and each following one is made 15 min after the previous one. After that, no more recordings are made for that day.
+    \item Every recording has two channels (ch0 and ch1), one per GNSS band. The daily recordings alternate between two band combinations, each with its own sampling rate, as shown in Table~\ref{tab:recording-profiles}. Every channel uses a gain of 25~dB.
+    \item Each recording is saved as a separate SigMF archive. See Section~\ref{sec:sigmf} for details.
+    \item The recordings are processed by the GNSS-SDR\footnote{\url{https://gnss-sdr.org}, v0.0.20.} software receiver after the last recording of the day, or at 11:05PM when fewer recordings were made. The processing of one recording takes about 20 min, longer than the 15-min interval between recordings, so it never runs while recording. The final PVT solutions obtained from each recording are listed in Table~\ref{tab:pvt-solutions}.
     \item Before the GNSS-SDR processing, some preprocessing steps described in Section~\ref{sec:preprocessing} are performed.
-    \item The recordings of the last 15 recording days (days with at least one recording) are kept in NAS's temporary directory, while their respective receiver stage outputs (from acquisition to PVT) are appended to Part~\ref{part:temporary}. From the prompt correlator samples, the scintillation indices are also computed according to Part~\ref{part:scintillation}, and each recording is classified as no scintillation, moderate or strong scintillation (Section~\ref{sec:scintillation-classes}), or unknown when no satellite could be classified.
+    \item The recordings of the last 5 recording days (days with at least one recording) are kept in NAS's temporary directory, while their respective receiver stage outputs (from acquisition to PVT) are appended to Part~\ref{part:temporary}. From the prompt correlator samples, the scintillation indices are also computed according to Part~\ref{part:scintillation}, and each recording is classified as no scintillation, moderate or strong scintillation (Section~\ref{sec:scintillation-classes}), or unknown when no satellite could be classified.
     \item This report is updated every day and automatically, with the daily recordings moved to the NAS storage and their GNSS-SDR outputs appended to Part~\ref{part:temporary}.
-    \item Part~\ref{part:temporary} is a rolling window: at each report update, the recording days older than the last 15 leave it. Their recordings classified with moderate or strong scintillation are moved to the permanent NAS storage (\texttt{scint\_corrupted}), and only their metadata and scintillation indices are appended to Part~\ref{part:permanent}; the other recordings (no scintillation or unknown class) are deleted from the NAS.
-    \item Every 15 days, if at least one recording in the 15-day window is classified with moderate or strong scintillation, the report is sent via WhatsApp to the head of the Laboratory, Prof.\ Dr.\ Felix Antreich, together with a summary of the recorded metadata and the list of scintillating recordings; otherwise, nothing is sent.
+    \item Part~\ref{part:temporary} is a rolling window: at each report update, the recording days older than the last 5 leave it. Their recordings classified with moderate or strong scintillation are moved to the permanent NAS storage (\texttt{scint\_corrupted}), and only their metadata and scintillation indices are appended to Part~\ref{part:permanent}; the other recordings (no scintillation or unknown class) are deleted from the NAS.
+    \item Every 5 days, if at least one recording in the 5-day window is classified with moderate or strong scintillation, the report is sent via WhatsApp to the head of the Laboratory, Prof.\ Dr.\ Felix Antreich, together with a summary of the recorded metadata and the list of scintillating recordings; otherwise, nothing is sent.
 \end{itemize}
 
 \begin{table}[H]
       \centering
-      \caption{Channel configuration of the two daily recordings. The $\rightarrow$ indicates the preprocessing steps made on the recorded data before the GNSS-SDR processing.}
+      \caption{Channel configuration of the six daily recordings, which alternate between two band combinations. The $\rightarrow$ indicates the preprocessing steps made on the recorded data before the GNSS-SDR processing.}
       \label{tab:recording-profiles}
       \small\setlength{\tabcolsep}{4pt}
       \begin{tabular}{|l|c|c|c|c|c|}
         \hline
         \textbf{Recording} & \textbf{Channel}\footnotemark & \textbf{Band} & \textbf{Freq. (MHz)} & \textbf{Rate (MS/s)} & \textbf{I/Q format} \\
         \hline
-        First (RC0) & ch0 & L1/E1 & 1575.42 & 4 $\rightarrow$ 20 & 16 $\rightarrow$ 8-bit \\
+        RC0, RC2, RC4 & ch0 & L1/E1 & 1575.42 & 4 $\rightarrow$ 20 & 16 $\rightarrow$ 8-bit \\
         \cline{2-6}
          & ch1 & L5/E5a & 1176.45 & 20 & 16 $\rightarrow$ 8-bit \\
         \hline
-        Second (RC1) & ch0 & L1/E1 & 1575.42 & 4 & 16-bit \\
+        RC1, RC3, RC5 & ch0 & L1/E1 & 1575.42 & 4 & 16-bit \\
         \cline{2-6}
          & ch1 & L2 & 1227.60 & 4 & 16-bit \\
         \hline
@@ -135,13 +135,13 @@ The recording is made automatically by a Linux service that follows these guidel
         \hline
         \textbf{Recording} & \textbf{Solution} & \textbf{Signals} & \textbf{GNSS-SDR configuration file} & \textbf{Comments} \\
         \hline
-        First (RC0) & sol0 & GPS L1 C/A (ch0) & \multirow{9}{*}{\texttt{l1ca8bits4msps\_l5\_8bits20msps.conf}} & RC0-ch1 (tuned to L5) is ignored\\
+        RC0, RC2, RC4 & sol0 & GPS L1 C/A (ch0) & \multirow{9}{*}{\texttt{l1ca8bits4msps\_l5\_8bits20msps.conf}} & ch1 (tuned to L5) is ignored\\
         \cline{2-3}\cline{5-5}
          & sol1 & GPS L1 C/A (ch0) + L5 (ch1) & & Because GNSS-SDR's dual-frequency solver was unstable with few L5-capable GPS satellites in view, this PVT was computed using \texttt{gnss\_spp\_lib.py} from the observables and decoded ephemeris of the GNSS-SDR run. L1 C/A is first upsampled from 4~MS/s to 20~MS/s before being processed by GNSS-SDR. See Section \ref{sec:upsampling} \\
         \cline{2-5}
          & sol2 & Galileo E1-B/C (ch0) + E5a (ch1) & \texttt{e1\_8bits4msps\_e5a\_8bits20msps.conf} & E1-B/C is first upsampled from 4~MS/s to 20~MS/s before being processed by GNSS-SDR. See Section \ref{sec:upsampling} \\
         \hline
-        Second (RC1) & sol0 & GPS L1 C/A + Galileo E1-B/C (both from ch0) & \multirow{8}{*}{\texttt{l1ca16bits4msps\_l2c16bits4msps.conf}} & RC1-ch1 (tuned to L2) is ignored\\
+        RC1, RC3, RC5 & sol0 & GPS L1 C/A + Galileo E1-B/C (both from ch0) & \multirow{8}{*}{\texttt{l1ca16bits4msps\_l2c16bits4msps.conf}} & ch1 (tuned to L2) is ignored\\
         \cline{2-3}\cline{5-5}
          & sol1 & GPS L1 C/A (ch0) + L2C (ch1) & & Since GNSS-SDR\footnotemark{} has no PVT solution using L2C, it was computed by \texttt{gnss\_spp\_lib.py} from the observables and decoded ephemeris of the GNSS-SDR run. \\
         \hline
@@ -151,7 +151,7 @@ The recording is made automatically by a Linux service that follows these guidel
 \end{landscape}
 
 \begin{note}
-For the sake of conciseness, the PVT solutions will be referred to as ``RC0-sol0'', ``RC0-sol1'', ``RC0-sol2'', ``RC1-sol0'' and ``RC1-sol1'' hereafter.
+For the sake of conciseness, the PVT solutions will be referred to as ``RC$n$-sol$k$'' hereafter, \textit{e.g.}, ``RC0-sol2'' or ``RC3-sol1''.
 \end{note}
 
 \section{SigMF format}\label{sec:sigmf}
@@ -386,14 +386,14 @@ This station uses the semihard detection of \eqref{eq:semihard-detection}, with 
     \hline
     \textbf{Class} & \textbf{$S_4$ (60 s)} & \textbf{Storage of the recording} \\
     \hline
-    No scintillation & $S_4 \leq 0.2$ & deleted when it leaves the 15-day window \\
+    No scintillation & $S_4 \leq 0.2$ & deleted when it leaves the 5-day window \\
     \hline
     Moderate scintillation & $0.2 < S_4 \leq 0.5$ & permanent storage (Part~\ref{part:permanent}) \\
     \hline
     Strong scintillation & $S_4 > 0.5$ & permanent storage (Part~\ref{part:permanent}) \\
     \hline
   \end{tabular}
-  \caption{Scintillation severity classes and what is done with each recording at the end of its 15-day cycle.}
+  \caption{Scintillation severity classes and what is done with each recording at the end of its 5-day cycle.}
   \label{tab:scintillation-classes}
 \end{table}
 
@@ -404,9 +404,9 @@ Thus, only the recordings with moderate or strong scintillation are kept, \texti
 \part{Temporary GNSS data}
 \label{part:temporary}
 
-This part holds the recordings of the last 15 recording days (days with at least one recording), with all the outputs derived from them so far. This data is temporary: when a recording day leaves the 15-day window, its recordings with moderate or strong scintillation (Section~\ref{sec:scintillation-classes}) are moved to the permanent storage (Part~\ref{part:permanent}), and the others are deleted. Older days are kept in the repository history.
+This part holds the recordings of the last 5 recording days (days with at least one recording), with all the outputs derived from them so far. This data is temporary: when a recording day leaves the 5-day window, its recordings with moderate or strong scintillation (Section~\ref{sec:scintillation-classes}) are moved to the permanent storage (Part~\ref{part:permanent}), and the others are deleted. Older days are kept in the repository history.
 
-Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when recordings were made.
+Table~\ref{tab:temporary-calendar} shows the days of this 5-day window when recordings were made.
 
 \begin{table}[H]
   \centering
@@ -422,25 +422,25 @@ Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when rec
         day letter headings,
         execute before day scope={%
           \ifdate{equals=2026-10-08}{%
-            \tikzset{every day/.append style={fill=blue!40, text=black, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!15, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
           \ifdate{equals=2026-10-13}{%
-            \tikzset{every day/.append style={fill=green!40, text=black, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!25, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
           \ifdate{equals=2026-10-22}{%
-            \tikzset{every day/.append style={fill=green!40, text=black, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!25, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
           \ifdate{equals=2026-10-23}{%
-            \tikzset{every day/.append style={fill=green!40, text=black, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!25, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
           \ifdate{equals=2026-10-24}{%
-            \tikzset{every day/.append style={fill=green!40, text=black, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!25, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
           \ifdate{equals=2026-10-25}{%
-            \tikzset{every day/.append style={fill=green!40, text=black, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!25, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
           \ifdate{equals=2026-10-26}{%
-            \tikzset{every day/.append style={fill=green!40, text=black, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!25, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
         },
         execute after day scope={%
@@ -482,10 +482,10 @@ Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when rec
         day letter headings,
         execute before day scope={%
           \ifdate{equals=2026-12-23}{%
-            \tikzset{every day/.append style={fill=green!40, text=black, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!25, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
           \ifdate{equals=2026-12-24}{%
-            \tikzset{every day/.append style={fill=green!40, text=black, shape=rectangle, inner sep=2pt}}%
+            \tikzset{every day/.append style={fill=green!25, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
         },
         execute after day scope={%
@@ -504,7 +504,7 @@ Table~\ref{tab:temporary-calendar} shows the days of this 15-day window when rec
   % PLACEHOLDER
   \\[2ex]
   \end{tabular}
-  \caption{Temporary recording calendar. Day colors: \colorbox{blue!40}{1 recording} and \colorbox{green!40}{2 recordings} without scintillation; \colorbox{orange!40}{1 recording} and \colorbox{red!40}{2 recordings} with moderate or strong scintillation (Section~\ref{sec:scintillation-classes}); no color, no recording.}
+  \caption{Temporary recording calendar. Days without scintillation are green, shaded by the number of recordings: \colorbox{green!15}{1} \colorbox{green!25}{2} \colorbox{green!35}{3} \colorbox{green!45}{4} \colorbox{green!55}{5} \colorbox{green!65}{6}. Days with moderate or strong scintillation (Section~\ref{sec:scintillation-classes}) are red, shaded by the number of scintillating recordings: \colorbox{red!15}{1} \colorbox{red!25}{2} \colorbox{red!35}{3} \colorbox{red!45}{4} \colorbox{red!55}{5} \colorbox{red!65}{6}. No color, no recording.}
   \label{tab:temporary-calendar}
 \end{table}
 
@@ -1459,7 +1459,7 @@ Table~\ref{tab:permanent-calendar} shows the days of the permanently stored reco
   \begin{tabular}{ccc}
   \multicolumn{3}{c}{\textit{No recording stored yet.}} \\[2ex]
   \end{tabular}
-  \caption{Permanent recording calendar. Day colors: \colorbox{blue!40}{1 recording} and \colorbox{green!40}{2 recordings} without scintillation; \colorbox{orange!40}{1 recording} and \colorbox{red!40}{2 recordings} with moderate or strong scintillation (Section~\ref{sec:scintillation-classes}); no color, no recording.}
+  \caption{Permanent recording calendar. Days without scintillation are green, shaded by the number of recordings: \colorbox{green!15}{1} \colorbox{green!25}{2} \colorbox{green!35}{3} \colorbox{green!45}{4} \colorbox{green!55}{5} \colorbox{green!65}{6}. Days with moderate or strong scintillation (Section~\ref{sec:scintillation-classes}) are red, shaded by the number of scintillating recordings: \colorbox{red!15}{1} \colorbox{red!25}{2} \colorbox{red!35}{3} \colorbox{red!45}{4} \colorbox{red!55}{5} \colorbox{red!65}{6}. No color, no recording.}
   \label{tab:permanent-calendar}
 \end{table}
 

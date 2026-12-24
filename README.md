@@ -4,7 +4,7 @@
 
 An automated station that records raw GNSS signals with an Ettus **USRP X310 + TwinRX** in São José dos Campos, SP, Brazil, at the GPS/GNSS Laboratory of the Aeronautics Institute of Technology (ITA). The station is close to the southern crest of the equatorial ionization anomaly.
 
-Every evening, in the post-sunset hours when equatorial plasma bubbles cause scintillation, the station records 5-minute raw I/Q snapshots of several GNSS bands. It processes them with the [GNSS-SDR](https://gnss-sdr.org) software receiver, computes the amplitude ($S_4$) and phase ($\sigma_\phi$) scintillation indices, and keeps the raw data permanently only when it shows moderate or strong scintillation. A LaTeX report ([`report/main.pdf`](report/main.pdf)) is updated after every recording, and is sent by WhatsApp every 15 days if the 15-day window holds scintillation.
+Every evening, in the post-sunset hours when equatorial plasma bubbles cause scintillation, the station records 5-minute raw I/Q snapshots of several GNSS bands. It processes them with the [GNSS-SDR](https://gnss-sdr.org) software receiver, computes the amplitude ($S_4$) and phase ($\sigma_\phi$) scintillation indices, and keeps the raw data permanently only when it shows moderate or strong scintillation. A LaTeX report ([`report/main.pdf`](report/main.pdf)) is updated after the day's recordings, and is sent by WhatsApp every 5 days if the 5-day window holds scintillation.
 
 ## Station architecture
 
@@ -17,7 +17,7 @@ flowchart LR
     nas --> gnss[GNSS-SDR<br/>acquisition to PVT]
     gnss --> scint[S4 / sigma_phi<br/>severity class]
     scint --> report[LaTeX report<br/>report/main.pdf]
-    report -- "every 15 days,<br/>if scintillation" --> wa[WhatsApp<br/>OpenWA gateway]
+    report -- "every 5 days,<br/>if scintillation" --> wa[WhatsApp<br/>OpenWA gateway]
     scint -- "moderate / strong" --> perm[(NAS<br/>recordings/scint_corrupted)]
 ```
 
@@ -25,20 +25,23 @@ flowchart LR
 
 **Daily routine** ([`systemd/x310-record.sh`](systemd/x310-record.sh), started every 15 min between 21:00 and 23:00 local time):
 
-1. Checks that the USRP answers (`uhd_find_devices`), and makes at most two 5-min recordings a day, at least 30 min apart:
+1. Checks that the USRP answers (`uhd_find_devices`), and makes at most six 5-min recordings a day, 15 min apart, alternating two band combinations:
 
    | Recording | Channel 0 | Channel 1 | Format | GNSS-SDR runs |
    |---|---|---|---|---|
-   | RC0 | GPS L1 C/A, 4 MS/s | GPS L5, 20 MS/s | 8-bit (`ci8`) | GPS L1 C/A + L5, Galileo E1 + E5a |
-   | RC1 | GPS L1 C/A, 4 MS/s | GPS L2C, 4 MS/s | 16-bit (`ci16_le`) | GPS L1 C/A + L2C |
+   | RC0, RC2, RC4 | L1/E1, 4 MS/s | L5/E5a, 20 MS/s | 8-bit (`ci8`) | GPS L1 C/A + L5, Galileo E1 + E5a |
+   | RC1, RC3, RC5 | L1/E1, 4 MS/s | L2, 4 MS/s | 16-bit (`ci16_le`) | GPS L1 C/A + L2C + Galileo E1 |
 
-2. Records to the local `staging/` folder, then packs the two channels into one [SigMF](https://sigmf.org) archive (`<name>.sigmf`) on the NAS.
-3. Processes the recording with GNSS-SDR ([`run_gnss_sdr.sh`](run_gnss_sdr.sh)) and turns every receiver stage into figures and tables ([`gnss_sdr_out2tex.py`](gnss_sdr_out2tex.py)). It also computes a dual-frequency ionosphere-free position ([`gnss_spp_lib.py`](gnss_spp_lib.py)) and the scintillation indices ([`scintillation_lib.py`](scintillation_lib.py)).
-4. Adds the recording to the report and recompiles it ([`update_report.py`](update_report.py)), then commits and pushes the report.
+2. Records to the local `staging/` folder, then packs the two channels into one [SigMF](https://sigmf.org) archive (`<name>.sigmf`) on the NAS, and queues it for processing.
+
+**Processing** ([`systemd/x310-process.sh`](systemd/x310-process.sh), started after the day's last recording, or at 23:05 when fewer were made). GNSS-SDR takes about 20 min per recording, longer than the 15-min gap, so it never runs while recording:
+
+3. Processes every queued recording with GNSS-SDR ([`run_gnss_sdr.sh`](run_gnss_sdr.sh)) and turns every receiver stage into figures and tables ([`gnss_sdr_out2tex.py`](gnss_sdr_out2tex.py)). It also computes a dual-frequency ionosphere-free position ([`gnss_spp_lib.py`](gnss_spp_lib.py)) and the scintillation indices ([`scintillation_lib.py`](scintillation_lib.py)).
+4. Adds all of them to the report and recompiles it once ([`update_report.py`](update_report.py)), then commits and pushes the report once.
 
 **Scintillation classes.** $S_4$ is computed over a sliding 60-s window, for satellites above 30° elevation with C/N₀ ≥ 37 dB-Hz. A recording is **moderate** ($S_4 > 0.2$) or **strong** ($S_4 > 0.5$) when one of its satellites stays above the threshold for 30 s; otherwise it has **no scintillation**, or is **unknown** if no satellite could be classified. Part II of the report describes the method.
 
-**Storage.** The report's "Temporary GNSS data" part is a rolling window of the last 15 recording days. When a day leaves the window, its recordings are handled by class:
+**Storage.** The report's "Temporary GNSS data" part is a rolling window of the last 5 recording days. When a day leaves the window, its recordings are handled by class:
 - **moderate or strong:** the archive is moved to `recordings/scint_corrupted/`, and its metadata and scintillation indices to the report's "Permanent scintillating data" part;
 - **no scintillation or unknown:** the archive is **deleted** from the NAS.
 
@@ -51,8 +54,8 @@ flowchart LR
 | [`gnss_sdr_out2tex.py`](gnss_sdr_out2tex.py) | figures and tables of every receiver stage |
 | [`gnss_spp_lib.py`](gnss_spp_lib.py) | single-point positioning (L1-only or ionosphere-free) from GNSS-SDR's observables |
 | [`scintillation_lib.py`](scintillation_lib.py) | $S_4$, $\sigma_\phi$ and the severity class of a GNSS-SDR run |
-| [`report_lib.py`](report_lib.py), [`update_report.py`](update_report.py) | builds the LaTeX report, rolls the 15-day window, and draws the calendars |
-| [`send_whatsapp_msg.py`](send_whatsapp_msg.py) | 15-day WhatsApp digest with the report PDF |
+| [`report_lib.py`](report_lib.py), [`update_report.py`](update_report.py) | builds the LaTeX report, rolls the 5-day window, and draws the calendars |
+| [`send_whatsapp_msg.py`](send_whatsapp_msg.py) | 5-day WhatsApp digest with the report PDF |
 | [`systemd/`](systemd/) | services and timers of the station |
 | [`report/`](report/) | the report (`main.tex`, `main.pdf`) and its generated results (`gnss_sdr/<name>/`) |
 | [`instructions/`](instructions/) | guide to configuring the X310 + TwinRX on Ubuntu |
@@ -98,11 +101,11 @@ Tested on Ubuntu 26.04: the system's UHD 4.9 and GNU Radio 3.10.12 for GNSS-SDR 
    ln -s /mnt/nas/<user>/recordings_usrp_x310_sjc recordings
    ```
 
-5. **Station services:** the paths (repository, `uv`, NAS folder, USRP address) are set at the top of [`systemd/x310-record.sh`](systemd/x310-record.sh) and in the unit files; adapt them, then install the timers:
+5. **Station services:** the paths (repository, `uv`, NAS folder) are set in [`systemd/x310-common.sh`](systemd/x310-common.sh), the USRP address at the top of [`systemd/x310-record.sh`](systemd/x310-record.sh), and the repository path in the unit files; adapt them, then install the timers as user units (lingering keeps them running without a login):
    ```bash
-   sudo cp systemd/*.service systemd/*.timer /etc/systemd/system/
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now x310-record.timer x310-report.timer
+   systemctl --user link "$PWD"/systemd/*.service "$PWD"/systemd/*.timer
+   systemctl --user enable --now x310-record.timer x310-process.timer x310-report.timer
+   loginctl enable-linger "$USER"
    ```
    The WhatsApp digest needs a running [OpenWA](https://github.com/rmyndharis/OpenWA) gateway and a `.env` file with `OPENWA_API_KEY`, `OPENWA_SESSION` and `REPORT_WHATSAPP_TO`.
 

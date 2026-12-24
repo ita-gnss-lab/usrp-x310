@@ -1,5 +1,5 @@
 [Unit]
-Description=USRP X310 fortnightly WhatsApp recording digest
+Description=USRP X310 5-day WhatsApp recording digest
 After=network-online.target
 Wants=network-online.target
 

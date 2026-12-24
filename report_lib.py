@@ -1,16 +1,16 @@
 """LaTeX side of the report (report/main.tex): read the recordings' metadata, append each recording to the
-"Temporary GNSS data" part (the last 15 recording days: older recordings move to the permanent storage and part when
+"Temporary GNSS data" part (the last KEPT_RECORDING_DAYS recording days: older recordings move to the permanent storage and part when
 they show moderate or strong scintillation, and are deleted otherwise, see roll_temporary_window), refresh the
 temporary and permanent recording calendars, and compile the PDF.
 
-Each recording of a day is a \\subsection "RC<n>" (n = 0 for the day's first recording, 1 for the second) holding its
+Each recording of a day is a \\subsection "RC<n>" (n = 0 for the day's first recording, up to RECORDINGS_PER_DAY - 1) holding its
 metadata table, a \\subsubsection "Scintillation Indices" (the S4 / sigma_phi figures and severity class that
 scintillation_lib.py wrote, see scintillation_tex) and one \\subsubsection "RC<n>-sol<k>" per PVT solution derived from
 it (see session_subsection_tex), each \\input-ing the GNSS-SDR results that gnss_sdr_out2tex.py wrote for that
 solution, whose receiver stages are numbered \\paragraphs (X.Y.Z.W).
 
-Used by update_report.py (after every recording, from systemd/x310-record.sh), by gnss_sdr_out2tex.py
-(tex_escape) and by send_whatsapp_msg.py (load_sessions, compile_report_pdf for the 15-day WhatsApp message).
+Used by update_report.py (after the day's recordings, from systemd/x310-process.sh), by gnss_sdr_out2tex.py
+(tex_escape) and by send_whatsapp_msg.py (load_sessions, compile_report_pdf for the periodic WhatsApp message).
 """
 
 import glob
@@ -25,8 +25,11 @@ from datetime import datetime
 from pathlib import Path
 
 # the "Temporary GNSS data" part keeps only this many most recent recording days (days with at least one recording), so
-# the PDF stays under WhatsApp's ~18 MB document limit (~1 MB per day); older days stay in git
-KEPT_RECORDING_DAYS = 15
+# the PDF stays under WhatsApp's ~18 MB document limit (~0.4 MB per recording); older days stay in git
+KEPT_RECORDING_DAYS = 5
+# recordings made per day: MAX_PER_DAY in systemd/x310-record.sh (one per profile), keep both equal. Sets the calendar's
+# colour gradient (the darkest shade is a full day)
+RECORDINGS_PER_DAY = 6
 # the "Temporary GNSS data" part (day sections, appended and pruned here) ends where the permanent-data part starts
 PERMANENT_PART_MARKER = r"\part{Permanent scintillating data}"
 TEMPORARY_CALENDAR_CAPTION = "Temporary recording calendar."
@@ -297,7 +300,7 @@ def compile_report_pdf(tex_path):
 def _day_ordinal(session, all_sessions):
     """Which recording of the day this session is (1st, 2nd, ...), counted across every
     session on disk for that day -- not just the batch being appended this run. Needed
-    because update_report.py runs once per recording (not just once per 15-day digest), so
+    because update_report.py may run more than once per day (not just once per digest), so
     a same-day counter reset per invocation would mislabel every run after the first."""
     day = session["datetime"].date()
     same_day_up_to_now = [s for s in all_sessions
@@ -495,18 +498,34 @@ def roll_temporary_window(tex_path, recordings_dir, keep_days=KEPT_RECORDING_DAY
     return outcome
 
 
-# a calendar day's fill, by its recordings: (scintillating recordings, recordings) -> colour; see CALENDAR_LEGEND
+# lightest and darkest calendar shade [% of the colour, the rest white], for 1 and RECORDINGS_PER_DAY recordings
+LIGHTEST_SHADE, DARKEST_SHADE = 15, 65
+
+
+def shade(count):
+    """Shade [%] of a day with count recordings, in equal steps from LIGHTEST_SHADE (1) to DARKEST_SHADE
+    (RECORDINGS_PER_DAY or more)."""
+    count = min(max(count, 1), RECORDINGS_PER_DAY)
+    step = (DARKEST_SHADE - LIGHTEST_SHADE) / max(RECORDINGS_PER_DAY - 1, 1)
+    return round(LIGHTEST_SHADE + (count - 1) * step)
+
+
+# a calendar day's fill, by its recordings: (scintillating recordings, recordings) -> TikZ/xcolor colour, a red shade
+# by the number of scintillating recordings, else a green shade by the number of recordings; see CALENDAR_LEGEND
 def day_color(n_scintillating, n_recordings):
-    if n_scintillating >= 2:
-        return "red"
-    if n_scintillating == 1:
-        return "orange"
-    return "green" if n_recordings >= 2 else "blue"
+    if n_scintillating >= 1:
+        return f"red!{shade(n_scintillating)}"
+    return f"green!{shade(n_recordings)}"
 
 
-CALENDAR_LEGEND = (r"Day colors: \colorbox{blue!40}{1 recording} and \colorbox{green!40}{2 recordings} without "
-                   r"scintillation; \colorbox{orange!40}{1 recording} and \colorbox{red!40}{2 recordings} with moderate or "
-                   r"strong scintillation (Section~\ref{sec:scintillation-classes}); no color, no recording.")
+def _legend_swatches(color):
+    return " ".join(f"\\colorbox{{{color}!{shade(count)}}}{{{count}}}" for count in range(1, RECORDINGS_PER_DAY + 1))
+
+
+CALENDAR_LEGEND = (r"Days without scintillation are green, shaded by the number of recordings: " + _legend_swatches("green")
+                   + r". Days with moderate or strong scintillation (Section~\ref{sec:scintillation-classes}) are red, "
+                   r"shaded by the number of scintillating recordings: " + _legend_swatches("red")
+                   + r". No color, no recording.")
 
 
 def calendar_tikz_block(year, month, day_colors):
@@ -521,7 +540,7 @@ def calendar_tikz_block(year, month, day_colors):
         color = day_colors[day]
         fill_lines.append(
             f"          \\ifdate{{equals={day.isoformat()}}}{{%\n"
-            f"            \\tikzset{{every day/.append style={{fill={color}!40, text=black, "
+            f"            \\tikzset{{every day/.append style={{fill={color}, text=black, "
             f"shape=rectangle, inner sep=2pt}}}}%\n"
             f"          }}{{}}%"
         )
@@ -539,7 +558,7 @@ def calendar_tikz_block(year, month, day_colors):
         r"        week list,",
         r"        month label above centered,",
         r"        day xshift = 0.6cm,",
-        r"        day headings=gray,",  # not orange: orange days are the scintillating ones
+        r"        day headings=gray,",
         r"        day letter headings,",
         r"        execute before day scope={%",
         *fill_lines,
