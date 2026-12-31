@@ -76,6 +76,19 @@ mkdir -p "$STATE_DIR"
 exec 8>"$STATE_DIR/.process.lock"
 flock -n 8 || { echo "another processing run is already in progress; skipping"; exit 0; }
 
+# Temporary copies that run_gnss_sdr.sh unpacks from the NAS into staging/ (gnss_sdr_<name>.XXXXXX, ~10-25 GB each).
+# run_gnss_sdr.sh deletes its own copy when it ends, but not when it is killed outright (SIGKILL), and staging/ is
+# also where the next night's recordings are written. The recorder's own files (x310_*) are never touched here
+remove_staging_copies() {
+    local copies=("$STAGING_DIR"/gnss_sdr_*)
+    [[ -e "${copies[0]}" ]] || return 0
+    rm -rf "${copies[@]}" && echo "removed ${#copies[@]} temporary GNSS-SDR copy(ies) from $STAGING_DIR"
+}
+current_stage="start"
+# systemd's timeout (TimeoutStartSec) and `systemctl stop` send SIGTERM: log where the run stopped, then clean staging/
+trap 'echo "stopped by signal during: $current_stage"; remove_staging_copies; exit 143' TERM INT
+remove_staging_copies  # leftovers of a run killed before its trap could run
+
 [[ -s "$PENDING_FILE" ]] || { echo "no recording queued; nothing to process"; exit 0; }
 mapfile -t queued < "$PENDING_FILE"
 cd "$REPO_DIR"
@@ -92,8 +105,10 @@ for line in "${queued[@]}"; do
         echo "warning: archive of $name not found; dropped from the queue"
         continue
     fi
+    current_stage="GNSS-SDR of $name ($conf)"
     process_recording "$archive" "$conf"
     if [[ -n "${extra_conf:-}" && "$extra_conf" != "-" ]]; then
+        current_stage="GNSS-SDR of $name ($extra_conf)"
         process_recording "$archive" "$extra_conf" "$extra_tag"
     fi
     archives+=("$archive")
@@ -102,6 +117,7 @@ done
 
 # 2. add them all to the report and compile it once
 if (( ${#archives[@]} )); then
+    current_stage="report update of ${names[*]}"
     "$UV_BIN" run update_report.py "${archives[@]}" --recordings-dir "$NAS_DIR" \
         --tex-path "$REPO_DIR/report/main.tex" \
         || { echo "error: adding ${names[*]} to the report failed; the queue is kept for the next run"; exit 1; }
@@ -113,5 +129,6 @@ printf '%s' "${remaining:+$remaining$'\n'}" > "$PENDING_FILE"
 
 # 3. one commit and push for all of them
 if (( ${#names[@]} )); then
+    current_stage="commit and push of the report"
     push_report "report: add recordings ${names[*]}"
 fi
