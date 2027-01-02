@@ -468,9 +468,15 @@ Table~\ref{tab:temporary-calendar} shows the days of this 5-day window when reco
           \ifdate{equals=2027-01-01}{%
             \tikzset{every day/.append style={fill=red!65, text=black, shape=rectangle, inner sep=2pt}}%
           }{}%
+          \ifdate{equals=2027-01-02}{%
+            \tikzset{every day/.append style={fill=green!65, text=black, shape=rectangle, inner sep=2pt}}%
+          }{}%
         },
         execute after day scope={%
           \ifdate{equals=2027-01-01}{%
+            \tikzset{every day/.style={anchor=base east}}%
+          }{}%
+          \ifdate{equals=2027-01-02}{%
             \tikzset{every day/.style={anchor=base east}}%
           }{}%
         }]
@@ -2220,6 +2226,359 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \subsubsection{RC5-sol1}
 \textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC5-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20270101T011504Z/results_spp.tex}
+
+
+\section{Records on 02/01/2027 \texorpdfstring{\textbf{(0 with scintillation)}}{(0 with scintillation)}}
+
+\subsection{RC0 (L1/E1+L5/E5a)}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{Parameter} & \textbf{Channel 0} & \textbf{Channel 1} \\
+    \hline
+    Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2027-01-02 00:00:31 UTC} \\
+    \hline
+    Frequency & 1575.420 MHz (L1/E1) & 1176.450 MHz (L5/E5a) \\
+    \hline
+    Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
+    \hline
+    Sample rate & 4.000 MS/s & 20.000 MS/s \\
+    \hline
+    Sample type & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{signed complex 8-bit samples (I+Q), converted on the host from the X310's sc16} \\
+    \hline
+    Gain & 25.0 dB & 25.0 dB \\
+    \hline
+    Antenna & RX1 & RX2 \\
+    \hline
+    File size & 2400.0 MB & 12000.0 MB \\
+    \hline
+    Samples written & 1,200,000,000 & 6,000,000,000 \\
+    \hline
+    Lost samples & 0 & 2259896 \\
+    \hline
+    Clock source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{external} \\
+    \hline
+    Time source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{internal} \\
+    \hline
+    Motherboard & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{USRP X310} \\
+    \hline
+    Daughterboard & TwinRX RX0 & TwinRX RX1 \\
+    \hline
+    Recorder & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{UHD Python API} \\
+    \hline
+    GNSS-SDR configuration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{\texttt{l1ca8bits4msps\_l5\_8bits20msps.conf}, \texttt{e1\_8bits4msps\_e5a\_8bits20msps.conf}} \\
+    \hline
+  \end{tabular}
+  \caption{Metadata for recording \texttt{x310\_20270102T000024Z}, captured starting 2027-01-02T00:00:31.618039Z.}
+\end{table}
+
+\subsubsection{Scintillation Indices}
+Severity class of the recording (the highest of its runs, Table~\ref{tab:scintillation-classes}): \textbf{no scintillation}.
+\input{gnss_sdr/x310_20270102T000024Z/scintillation.tex}
+\input{gnss_sdr/x310_20270102T000024Z/scintillation_galileo.tex}
+
+\subsubsection{RC0-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
+\input{gnss_sdr/x310_20270102T000024Z/results.tex}
+
+\subsubsection{RC0-sol1}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC0-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
+\input{gnss_sdr/x310_20270102T000024Z/results_spp.tex}
+
+\subsubsection{RC0-sol2}
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC0-sol0.
+\input{gnss_sdr/x310_20270102T000024Z/results_galileo.tex}
+
+
+\subsection{RC1 (L1/E1+L2)}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{Parameter} & \textbf{Channel 0} & \textbf{Channel 1} \\
+    \hline
+    Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2027-01-02 00:15:30 UTC} \\
+    \hline
+    Frequency & 1575.420 MHz (L1/E1) & 1227.600 MHz (L2) \\
+    \hline
+    Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
+    \hline
+    Sample rate & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{4.000 MS/s} \\
+    \hline
+    Sample type & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{signed complex 16-bit samples (I+Q), little-endian, as received from the X310 (sc16)} \\
+    \hline
+    Gain & 25.0 dB & 25.0 dB \\
+    \hline
+    Antenna & RX1 & RX2 \\
+    \hline
+    File size & 4800.0 MB & 4800.0 MB \\
+    \hline
+    Samples written & 1,200,000,000 & 1,200,000,000 \\
+    \hline
+    Lost samples & 0 & 0 \\
+    \hline
+    Clock source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{external} \\
+    \hline
+    Time source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{internal} \\
+    \hline
+    Motherboard & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{USRP X310} \\
+    \hline
+    Daughterboard & TwinRX RX0 & TwinRX RX1 \\
+    \hline
+    Recorder & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{UHD Python API} \\
+    \hline
+    GNSS-SDR configuration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{\texttt{l1ca16bits4msps\_l2c16bits4msps.conf}} \\
+    \hline
+  \end{tabular}
+  \caption{Metadata for recording \texttt{x310\_20270102T001524Z}, captured starting 2027-01-02T00:15:30.640537Z.}
+\end{table}
+
+\subsubsection{Scintillation Indices}
+Severity class of the recording (the highest of its runs, Table~\ref{tab:scintillation-classes}): \textbf{no scintillation}.
+\input{gnss_sdr/x310_20270102T001524Z/scintillation.tex}
+
+\subsubsection{RC1-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
+\input{gnss_sdr/x310_20270102T001524Z/results.tex}
+
+\subsubsection{RC1-sol1}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC1-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
+\input{gnss_sdr/x310_20270102T001524Z/results_spp.tex}
+
+
+\subsection{RC2 (L1/E1+L5/E5a)}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{Parameter} & \textbf{Channel 0} & \textbf{Channel 1} \\
+    \hline
+    Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2027-01-02 00:30:30 UTC} \\
+    \hline
+    Frequency & 1575.420 MHz (L1/E1) & 1176.450 MHz (L5/E5a) \\
+    \hline
+    Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
+    \hline
+    Sample rate & 4.000 MS/s & 20.000 MS/s \\
+    \hline
+    Sample type & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{signed complex 8-bit samples (I+Q), converted on the host from the X310's sc16} \\
+    \hline
+    Gain & 25.0 dB & 25.0 dB \\
+    \hline
+    Antenna & RX1 & RX2 \\
+    \hline
+    File size & 2400.0 MB & 12000.0 MB \\
+    \hline
+    Samples written & 1,200,000,000 & 6,000,000,000 \\
+    \hline
+    Lost samples & 0 & 1065816 \\
+    \hline
+    Clock source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{external} \\
+    \hline
+    Time source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{internal} \\
+    \hline
+    Motherboard & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{USRP X310} \\
+    \hline
+    Daughterboard & TwinRX RX0 & TwinRX RX1 \\
+    \hline
+    Recorder & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{UHD Python API} \\
+    \hline
+    GNSS-SDR configuration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{\texttt{l1ca8bits4msps\_l5\_8bits20msps.conf}, \texttt{e1\_8bits4msps\_e5a\_8bits20msps.conf}} \\
+    \hline
+  \end{tabular}
+  \caption{Metadata for recording \texttt{x310\_20270102T003024Z}, captured starting 2027-01-02T00:30:30.684083Z.}
+\end{table}
+
+\subsubsection{Scintillation Indices}
+Severity class of the recording (the highest of its runs, Table~\ref{tab:scintillation-classes}): \textbf{no scintillation}.
+\input{gnss_sdr/x310_20270102T003024Z/scintillation.tex}
+\input{gnss_sdr/x310_20270102T003024Z/scintillation_galileo.tex}
+
+\subsubsection{RC2-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
+\input{gnss_sdr/x310_20270102T003024Z/results.tex}
+
+\subsubsection{RC2-sol1}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC2-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
+\input{gnss_sdr/x310_20270102T003024Z/results_spp.tex}
+
+\subsubsection{RC2-sol2}
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC2-sol0.
+\input{gnss_sdr/x310_20270102T003024Z/results_galileo.tex}
+
+
+\subsection{RC3 (L1/E1+L2)}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{Parameter} & \textbf{Channel 0} & \textbf{Channel 1} \\
+    \hline
+    Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2027-01-02 00:45:30 UTC} \\
+    \hline
+    Frequency & 1575.420 MHz (L1/E1) & 1227.600 MHz (L2) \\
+    \hline
+    Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
+    \hline
+    Sample rate & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{4.000 MS/s} \\
+    \hline
+    Sample type & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{signed complex 16-bit samples (I+Q), little-endian, as received from the X310 (sc16)} \\
+    \hline
+    Gain & 25.0 dB & 25.0 dB \\
+    \hline
+    Antenna & RX1 & RX2 \\
+    \hline
+    File size & 4800.0 MB & 4800.0 MB \\
+    \hline
+    Samples written & 1,200,000,000 & 1,200,000,000 \\
+    \hline
+    Lost samples & 0 & 0 \\
+    \hline
+    Clock source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{external} \\
+    \hline
+    Time source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{internal} \\
+    \hline
+    Motherboard & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{USRP X310} \\
+    \hline
+    Daughterboard & TwinRX RX0 & TwinRX RX1 \\
+    \hline
+    Recorder & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{UHD Python API} \\
+    \hline
+    GNSS-SDR configuration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{\texttt{l1ca16bits4msps\_l2c16bits4msps.conf}} \\
+    \hline
+  \end{tabular}
+  \caption{Metadata for recording \texttt{x310\_20270102T004524Z}, captured starting 2027-01-02T00:45:30.564946Z.}
+\end{table}
+
+\subsubsection{Scintillation Indices}
+Severity class of the recording (the highest of its runs, Table~\ref{tab:scintillation-classes}): \textbf{no scintillation}.
+\input{gnss_sdr/x310_20270102T004524Z/scintillation.tex}
+
+\subsubsection{RC3-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
+\input{gnss_sdr/x310_20270102T004524Z/results.tex}
+
+\subsubsection{RC3-sol1}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC3-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
+\input{gnss_sdr/x310_20270102T004524Z/results_spp.tex}
+
+
+\subsection{RC4 (L1/E1+L5/E5a)}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{Parameter} & \textbf{Channel 0} & \textbf{Channel 1} \\
+    \hline
+    Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2027-01-02 01:00:37 UTC} \\
+    \hline
+    Frequency & 1575.420 MHz (L1/E1) & 1176.450 MHz (L5/E5a) \\
+    \hline
+    Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
+    \hline
+    Sample rate & 4.000 MS/s & 20.000 MS/s \\
+    \hline
+    Sample type & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{signed complex 8-bit samples (I+Q), converted on the host from the X310's sc16} \\
+    \hline
+    Gain & 25.0 dB & 25.0 dB \\
+    \hline
+    Antenna & RX1 & RX2 \\
+    \hline
+    File size & 2400.0 MB & 12000.0 MB \\
+    \hline
+    Samples written & 1,200,000,000 & 6,000,000,000 \\
+    \hline
+    Lost samples & 0 & 0 \\
+    \hline
+    Clock source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{external} \\
+    \hline
+    Time source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{internal} \\
+    \hline
+    Motherboard & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{USRP X310} \\
+    \hline
+    Daughterboard & TwinRX RX0 & TwinRX RX1 \\
+    \hline
+    Recorder & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{UHD Python API} \\
+    \hline
+    GNSS-SDR configuration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{\texttt{l1ca8bits4msps\_l5\_8bits20msps.conf}, \texttt{e1\_8bits4msps\_e5a\_8bits20msps.conf}} \\
+    \hline
+  \end{tabular}
+  \caption{Metadata for recording \texttt{x310\_20270102T010024Z}, captured starting 2027-01-02T01:00:37.922758Z.}
+\end{table}
+
+\subsubsection{Scintillation Indices}
+Severity class of the recording (the highest of its runs, Table~\ref{tab:scintillation-classes}): \textbf{no scintillation}.
+\input{gnss_sdr/x310_20270102T010024Z/scintillation.tex}
+\input{gnss_sdr/x310_20270102T010024Z/scintillation_galileo.tex}
+
+\subsubsection{RC4-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
+\input{gnss_sdr/x310_20270102T010024Z/results.tex}
+
+\subsubsection{RC4-sol1}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC4-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
+\input{gnss_sdr/x310_20270102T010024Z/results_spp.tex}
+
+\subsubsection{RC4-sol2}
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC4-sol0.
+\input{gnss_sdr/x310_20270102T010024Z/results_galileo.tex}
+
+
+\subsection{RC5 (L1/E1+L2)}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{Parameter} & \textbf{Channel 0} & \textbf{Channel 1} \\
+    \hline
+    Start time & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{2027-01-02 01:15:30 UTC} \\
+    \hline
+    Frequency & 1575.420 MHz (L1/E1) & 1227.600 MHz (L2) \\
+    \hline
+    Duration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{300.0 s} \\
+    \hline
+    Sample rate & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{4.000 MS/s} \\
+    \hline
+    Sample type & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{signed complex 16-bit samples (I+Q), little-endian, as received from the X310 (sc16)} \\
+    \hline
+    Gain & 25.0 dB & 25.0 dB \\
+    \hline
+    Antenna & RX1 & RX2 \\
+    \hline
+    File size & 4800.0 MB & 4800.0 MB \\
+    \hline
+    Samples written & 1,200,000,000 & 1,200,000,000 \\
+    \hline
+    Lost samples & 0 & 0 \\
+    \hline
+    Clock source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{external} \\
+    \hline
+    Time source & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{internal} \\
+    \hline
+    Motherboard & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{USRP X310} \\
+    \hline
+    Daughterboard & TwinRX RX0 & TwinRX RX1 \\
+    \hline
+    Recorder & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{UHD Python API} \\
+    \hline
+    GNSS-SDR configuration & \multicolumn{2}{>{\centering\arraybackslash}p{7cm}|}{\texttt{l1ca16bits4msps\_l2c16bits4msps.conf}} \\
+    \hline
+  \end{tabular}
+  \caption{Metadata for recording \texttt{x310\_20270102T011524Z}, captured starting 2027-01-02T01:15:30.831925Z.}
+\end{table}
+
+\subsubsection{Scintillation Indices}
+Severity class of the recording (the highest of its runs, Table~\ref{tab:scintillation-classes}): \textbf{no scintillation}.
+\input{gnss_sdr/x310_20270102T011524Z/scintillation.tex}
+
+\subsubsection{RC5-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
+\input{gnss_sdr/x310_20270102T011524Z/results.tex}
+
+\subsubsection{RC5-sol1}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC5-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
+\input{gnss_sdr/x310_20270102T011524Z/results_spp.tex}
 
 \part{Permanent scintillating data}
 \label{part:permanent}

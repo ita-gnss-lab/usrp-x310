@@ -1,0 +1,204 @@
+\paragraph[Signal conditioner]{Signal conditioner.}
+Adapts the recorded samples to the internal complex stream of GNSS-SDR. The table lists, per channel, the recorded format, the data type adapter, the input filter, the resampling, and the sample rate before and after conditioning.
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+  \begin{tabular}{l>{\centering\arraybackslash}p{4.2cm}>{\centering\arraybackslash}p{4.2cm}}
+    \hline
+    \textbf{Channel} & \textbf{ch0 (E1)} & \textbf{ch1 (E5a)} \\
+    \hline
+    File format & ci8 & ci8 \\
+    Source item type & ibyte & ibyte \\
+    Data type adapter & Ibyte\_To\_Complex & Ibyte\_To\_Complex \\
+    Input filter & Pass\_Through & Pass\_Through \\
+    Resampling & $\times$5 zero-order hold, offline (\texttt{upsample\_iq.py}) & Pass\_Through \\
+    Rate [MS/s] & 4 $\to$ 20 & 20 $\to$ 20 \\
+    \hline
+  \end{tabular}}
+  \caption{Signal conditioner: recorded format and rate to gnss-sdr's internal \texttt{gr\_complex} stream; both bands are read in lockstep by one \texttt{Multichannel\_File\_Signal\_Source}.}
+\end{table}
+
+\paragraph[Acquisition]{Acquisition.}
+Two-dimensional search over code delay and Doppler (one channel per band dumped; the others behave alike).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=1.0\linewidth]{gnss_sdr/x310_20270102T000024Z/galileo_acq_1B.jpg}
+  \caption{Acquisition, E1: delay--Doppler search of PRN 25; one sharp peak (test statistic 168 vs threshold 52) at -2500~Hz and 1052.5~chips.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=1.0\linewidth]{gnss_sdr/x310_20270102T000024Z/galileo_acq_5X.jpg}
+  \caption{Acquisition, E5a: delay--Doppler search of PRN 3; one sharp peak (test statistic 216 vs threshold 49) at -393~Hz and 5361.5~chips.}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+  \begin{tabular}{lrrrr}
+    \hline
+    \textbf{Band} & \textbf{Attempts} & \textbf{Detections} & \textbf{Detected PRNs} & \textbf{Best statistic / threshold\footnotemark} \\
+    \hline
+    E1 & 222 & 2 & 25, 32 & 3.2 \\
+    E5a & 1 & 1 & 3 & 4.4 \\
+    \hline
+  \end{tabular}}
+  \caption{Acquisition: search attempts of the dumped channel. Attempts on satellites that are not in view (or do not broadcast that signal, e.g. older GPS satellites on L5/L2C) are rejected below the threshold.}
+\end{table}
+
+\footnotetext{Margin of the band's strongest detection: the largest acquisition test statistic among the detected attempts (the correlation peak of the delay--Doppler grid, normalised by the power of the input samples searched, i.e. the noise power, since GNSS signals are below the noise) divided by the detection threshold, which GNSS-SDR derives from the configured probability of false alarm. A value of 1 is right at the detection limit; e.g. 2.5 means the peak cleared the threshold 2.5 times over.}
+
+\paragraph[Tracking]{Tracking.}
+Code (DLL) and carrier (PLL) tracking loop performance for each acquired satellite. The results show the carrier-to-noise density ratio and carrier Doppler per satellite, the loop errors, the prompt correlator outputs of the strongest satellite per band, and a per-channel summary of lock and loop-error statistics.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=1.0\linewidth]{gnss_sdr/x310_20270102T000024Z/galileo_tracking.jpg}
+  \caption{Tracking: carrier-to-noise density ratio and carrier Doppler per satellite, while phase-locked (smooth Doppler curves = loops following the real satellite motion).}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=1.0\linewidth]{gnss_sdr/x310_20270102T000024Z/galileo_tracking_errors.jpg}
+  \caption{Tracking: loop errors per satellite while phase-locked, i.e. the discriminator outputs that the loops drive to zero: PLL carrier-phase error (degrees) and DLL code-delay error (chips) of every correlation. Noise centred on zero = clean tracking; its spread grows as C/N$_0$ drops, and jumps would mark cycle slips or a loop losing lock.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=1.0\linewidth]{gnss_sdr/x310_20270102T000024Z/galileo_tracking_iq.jpg}
+  \caption{Tracking: prompt correlator outputs of the strongest satellite per band. Two tight clusters on one axis (the $\pm1$ data bits; GNSS-SDR's L5 tracking puts the data component on the Q axis), or, for the dataless pilots tracked for Galileo (E1-C, E5a-Q), the $\pm1$ chips of their secondary code, mean the PLL is phase-locked; a ring would mean it is not. \texttt{Prompt\_I}/\texttt{Prompt\_Q} are 32-bit floats (sums of the samples over one integration period, in file units): they never clip, only overflowing beyond $\pm 3.4\times10^{38}$, far above the $N\cdot\text{full scale}\cdot\sqrt{2}$ a sum of $N$ samples can reach.}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+  \begin{tabular}{lrrrrrrrr}
+    \hline
+    \textbf{Band} & \textbf{Ch.} & \textbf{PRN} & \textbf{Median C/N$_0$ [dB-Hz]} & \textbf{Phase-locked [\%]} & \textbf{Losses of lock} & \textbf{Tracked [s]} & \textbf{PLL error std [deg]} & \textbf{DLL error std [chips]} \\
+    \hline
+    E1 & 0 & 25 & 42.5 & 98 & 1 & 254 & 5.4 & 0.059 \\
+    E1 & 0 & 32 & 42.4 & 87 & 1 & 21 & 7.1 & 0.059 \\
+    E1 & 1 & 25 & 38.2 & 81 & 1 & 21 & 8.8 & 0.096 \\
+    E1 & 1 & 30 & 45.5 & 99 & 1 & 276 & 3.9 & 0.042 \\
+    E1 & 2 & 3 & 44.5 & 98 & 0 & 298 & 4.3 & 0.047 \\
+    E1 & 3 & 2 & 46.2 & 89 & 2 & 239 & 3.5 & 0.036 \\
+    E1 & 3 & 25 & 39.6 & 44 & 2 & 21 & 7.4 & 0.079 \\
+    E1 & 4 & 8 & 46.4 & 98 & 0 & 298 & 3.7 & 0.038 \\
+    E1 & 5 & 1 & 22.3 & 1 & 2 & 11 & 44.7 & 0.179 \\
+    E1 & 5 & 2 & 44.8 & 0 & 2 & 21 & -- & -- \\
+    E1 & 6 & 2 & 27.3 & 1 & 2 & 11 & 58.1 & 0.140 \\
+    E1 & 6 & 5 & 39.8 & 97 & 2 & 233 & 7.6 & 0.080 \\
+    E1 & 6 & 30 & 41.2 & 98 & 2 & 21 & 6.5 & 0.069 \\
+    E1 & 7 & 2 & 46.0 & 0 & 1 & 21 & -- & -- \\
+    E1 & 7 & 32 & 46.4 & 98 & 1 & 276 & 3.5 & 0.036 \\
+    E5a & 8 & 3 & 51.1 & 53 & 0 & 276 & 1.4 & 0.022 \\
+    E5a & 9 & 8 & 49.8 & 30 & 1 & 276 & 1.4 & 0.022 \\
+    E5a & 10 & 30 & 47.8 & 22 & 2 & 259 & 1.8 & 0.024 \\
+    E5a & 11 & 32 & 51.9 & 72 & 0 & 259 & 8.4 & 0.036 \\
+    E5a & 12 & 25 & 45.3 & 47 & 0 & 229 & 2.5 & 0.026 \\
+    E5a & 13 & 5 & 41.6 & 81 & 0 & 213 & 10.9 & 0.067 \\
+    E5a & 14 & 2 & 52.0 & 44 & 0 & 199 & 1.2 & 0.025 \\
+    \hline
+  \end{tabular}}
+  \caption{Tracking: per channel and satellite (phase-locked: carrier lock test $> 0.8$; loop error standard deviations while phase-locked).}
+\end{table}
+
+\paragraph[Telemetry decoder]{Telemetry decoder.}
+Decodes the navigation message of each tracked satellite, which gives the transmit time and the ephemeris. The results show when each satellite first delivered a valid transmit time, and a per-satellite summary of the decoded messages, the ephemeris, and the first valid time of week.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=1.0\linewidth]{gnss_sdr/x310_20270102T000024Z/galileo_telemetry.jpg}
+  \caption{Telemetry decoder: per band and satellite, when the decoder delivered a valid transmit time (the first one comes after the first complete frame/message).}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+  \begin{tabular}{lrrrrr}
+    \hline
+    \textbf{Band} & \textbf{PRN} & \textbf{Messages decoded} & \textbf{Ephemeris} & \textbf{First valid (local time, UTC$-$3)} & \textbf{TOW [s]} \\
+    \hline
+    E1 & 2 & 19 & yes & 21:02:11.9 & 518558.0 \\
+    E1 & 3 & 27 & yes & 21:00:53.9 & 518480.0 \\
+    E1 & 5 & 21 & yes & 21:01:56.0 & 518542.0 \\
+    E1 & 8 & 27 & yes & 21:00:53.9 & 518480.0 \\
+    E1 & 25 & 22 & yes & 21:01:42.0 & 518528.0 \\
+    E1 & 30 & 25 & yes & 21:01:11.9 & 518498.0 \\
+    E1 & 32 & 25 & yes & 21:01:11.9 & 518498.0 \\
+    E5a & 2 & 9 & yes & 21:03:04.2 & 518610.3 \\
+    E5a & 3 & 13 & yes & 21:01:44.2 & 518530.3 \\
+    E5a & 5 & 10 & yes & 21:02:44.2 & 518590.3 \\
+    E5a & 8 & 13 & yes & 21:01:54.2 & 518540.3 \\
+    E5a & 25 & 10 & yes & 21:02:34.2 & 518580.3 \\
+    E5a & 30 & 7 & yes & 21:03:24.2 & 518630.3 \\
+    E5a & 32 & 12 & yes & 21:02:14.2 & 518560.3 \\
+    \hline
+  \end{tabular}}
+  \caption{Telemetry decoder: E1 I/NAV words, E5a F/NAV pages decoded, ephemeris obtained, and the first valid time of week.}
+\end{table}
+
+\paragraph[Observables]{Observables.}
+Pseudorange, carrier phase and Doppler of every channel at common receiver epochs.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=1.0\linewidth]{gnss_sdr/x310_20270102T000024Z/galileo_observables.jpg}
+  \caption{Observables: epochs with a valid pseudorange per band and satellite, and the difference between the two bands' pseudoranges of the same satellite (a constant receiver inter-band bias, the same for every satellite, plus the slowly varying ionospheric delay).}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+  \begin{tabular}{lrrrrrr}
+    \hline
+    \textbf{Difference} & \textbf{PRN} & \textbf{Common epochs} & \textbf{of run [\%]} & \textbf{Mean [m]} & \textbf{Std [m]} & \textbf{Drift [m/s]} \\
+    \hline
+    E5a $-$ E1 & 2 & 7356 & 49 & -710.44 & 4.77 & 0.0494 \\
+    E5a $-$ E1 & 3 & 11034 & 74 & -713.51 & 6.51 & 0.0841 \\
+    E5a $-$ E1 & 5 & 8355 & 56 & -707.54 & 5.83 & 0.0810 \\
+    E5a $-$ E1 & 8 & 10590 & 71 & -715.20 & 7.12 & 0.0929 \\
+    E5a $-$ E1 & 25 & 8843 & 59 & -712.45 & 5.70 & 0.0697 \\
+    E5a $-$ E1 & 30 & 6356 & 42 & -706.82 & 1.74 & -0.0145 \\
+    E5a $-$ E1 & 32 & 9716 & 65 & -713.32 & 6.27 & 0.0768 \\
+    \hline
+  \end{tabular}}
+  \caption{Observables: pseudorange difference between the two bands of each satellite at common epochs (similar means = shared receiver bias; std = code noise of both bands).}
+\end{table}
+
+\paragraph[PVT]{PVT.}
+Position from the pseudoranges and the decoded ephemeris, compared with the surveyed antenna position (-23.209433$^\circ$, -45.874875$^\circ$, 596.42~m).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=1.0\linewidth]{gnss_sdr/x310_20270102T000024Z/galileo_pvt.jpg}
+  \caption{PVT: position error of GNSS-SDR's own RTKLIB solution with respect to the surveyed antenna position.}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{%
+  \begin{tabular}{l>{\centering\arraybackslash}p{4.2cm}}
+    \hline
+    \textbf{Solution} & \textbf{gnss-sdr, E1 + E5a, iono-free} \\
+    \hline
+    Solutions & 9070 \\
+    Run with fix [\%] & 64 \\
+    Mean E / N / U [m] & -4.5 / 2.1 / 16.1 \\
+    Std E / N / U [m] & 8.5 / 9.1 / 13.1 \\
+    RMS 2-D [m] & 13.4 \\
+    RMS 3-D [m] & 24.7 \\
+    95\% horiz. [m] & 22.3 \\
+    \hline
+  \end{tabular}}
+  \caption{PVT: position error statistics with respect to the surveyed antenna (mean = accuracy, std = precision; \% of the run's seconds with a position; GNSS-SDR outputs several solutions per second).}
+\end{table}
+
