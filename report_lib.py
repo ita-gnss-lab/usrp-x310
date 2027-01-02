@@ -1,6 +1,6 @@
 """LaTeX side of the report (report/main.tex): read the recordings' metadata, append each recording to the
-"Temporary GNSS data" part (the last KEPT_RECORDING_DAYS recording days: older recordings move to the permanent storage and part when
-they show moderate or strong scintillation, and are deleted otherwise, see roll_temporary_window), refresh the
+"Temporary GNSS data" part (up to KEPT_RECORDING_DAYS recording days, emptied in blocks when full: the leaving
+recordings move to the permanent storage and part when they show moderate or strong scintillation, and are deleted otherwise, see roll_temporary_window), refresh the
 temporary and permanent recording calendars, and compile the PDF.
 
 Each recording of a day is a \\subsection "RC<n>" (n = 0 for the day's first recording, up to RECORDINGS_PER_DAY - 1) holding its
@@ -436,9 +436,11 @@ def _permanent_block(record_block):
 
 
 def roll_temporary_window(tex_path, recordings_dir, keep_days=KEPT_RECORDING_DAYS):
-    """Keep only the keep_days most recent "Records on dd/mm/yyyy" \\sections in tex_path's "Temporary GNSS data"
-    part (a rolling window). Each recording of an older day leaves the window according to its scintillation class
-    (recording_class):
+    """Empty tex_path's "Temporary GNSS data" part in blocks of keep_days "Records on dd/mm/yyyy" \\sections (a
+    hopping window): once it holds more than keep_days recording days, the oldest days leave it, keeping only the
+    newest (n - 1) % keep_days + 1 of its n days. With one new day per update, the part is emptied every keep_days
+    days (day keep_days + 1 starts a new block); a backlog of pending days makes it hop by keep_days or more. Each
+    recording of a leaving day is handled according to its scintillation class (recording_class):
       - moderate or strong: its archive moves from recordings_dir to recordings_dir/PERMANENT_SUBDIR, and its block
         (metadata + scintillation indices, its day section) to the end of the permanent part, keeping only its
         scintillation outputs in gnss_sdr/<name>/;
@@ -458,9 +460,11 @@ def roll_temporary_window(tex_path, recordings_dir, keep_days=KEPT_RECORDING_DAY
     if not recordings_dir.is_dir():
         print(f"warning: {recordings_dir} not found (NAS not mounted?); temporary window not rolled this time")
         return {}
+    kept_count = (len(starts) - 1) % keep_days + 1
+    leaving_days = starts[:len(starts) - kept_count]
     permanent_dir = recordings_dir / PERMANENT_SUBDIR
     outcome, permanent_sections = {}, []
-    for k, day in enumerate(starts[:-keep_days]):
+    for k, day in enumerate(leaving_days):
         day_end = starts[k + 1].start()
         moved_blocks = []
         for block, name in _record_blocks(text, day.end(), day_end):
@@ -485,7 +489,7 @@ def roll_temporary_window(tex_path, recordings_dir, keep_days=KEPT_RECORDING_DAY
             print(f"{name} ({severity}): {outcome[name]}")
         if moved_blocks:
             permanent_sections.append("\n".join([day_heading(day.group(1)), ""] + moved_blocks))
-    cut_from, cut_to = starts[0].start(), starts[-keep_days].start()
+    cut_from, cut_to = starts[0].start(), starts[len(leaving_days)].start()
     text = text[:cut_from] + text[cut_to:]
     if permanent_sections:
         text = text.replace(NO_PERMANENT_RECORDING + "\n", "", 1)
@@ -493,8 +497,9 @@ def roll_temporary_window(tex_path, recordings_dir, keep_days=KEPT_RECORDING_DAY
         end = end if end > text.find(PERMANENT_PART_MARKER) else text.rfind(r"\end{document}")
         text = text[:end] + "\n\n".join(permanent_sections) + "\n" + text[end:]
     tex_path.write_text(text)
-    days = [m.group(1) for m in starts[:-keep_days]]
-    print(f"rolled {len(days)} recording day(s) older than the last {keep_days} out of {tex_path}: {', '.join(days)}")
+    days = [m.group(1) for m in leaving_days]
+    print(f"temporary part full (more than {keep_days} recording days): rolled {len(days)} day(s) out of {tex_path}, "
+          f"{kept_count} left: {', '.join(days)}")
     return outcome
 
 

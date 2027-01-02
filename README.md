@@ -41,7 +41,7 @@ flowchart LR
 
 **Scintillation classes.** $S_4$ is computed over a sliding 60-s window, for satellites above 30° elevation with C/N₀ ≥ 37 dB-Hz. A recording is **moderate** ($S_4 > 0.2$) or **strong** ($S_4 > 0.5$) when one of its satellites stays above the threshold for 30 s; otherwise it has **no scintillation**, or is **unknown** if no satellite could be classified. Part II of the report describes the method.
 
-**Storage.** The report's "Temporary GNSS data" part is a rolling window of the last 5 recording days. When a day leaves the window, its recordings are handled by class:
+**Storage.** The report's "Temporary GNSS data" part holds up to 5 recording days. When a 6th day arrives, the 5 days already there leave it, so the part is emptied every 5 days (by 5 days or more at once if several days were pending). The leaving recordings are handled by class:
 - **moderate or strong:** the archive is moved to `recordings/scint_corrupted/`, and its metadata and scintillation indices to the report's "Permanent scintillating data" part;
 - **no scintillation or unknown:** the archive is **deleted** from the NAS.
 

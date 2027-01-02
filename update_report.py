@@ -6,14 +6,15 @@ Called by systemd/x310-process.sh with every archive it processed. For the given
      when it is the day's first recording, then a \\subsection{RC<n>} (RC0 to RC5) with its metadata table, a
      \\subsubsection{Scintillation Indices} and, when gnss_sdr_out2tex.py has written them, one
      \\subsubsection{RC<n>-sol<k>} per PVT solution with its GNSS-SDR results (report/gnss_sdr/<name>/results*.tex);
-  2. keeps only the last KEPT_RECORDING_DAYS (5) recording days in that part (a rolling window, so the PDF stays
-     small enough for WhatsApp). Each recording of an older day leaves it by its scintillation class
+  2. empties that part in blocks of KEPT_RECORDING_DAYS (5) recording days (a hopping window, so the PDF stays
+     small enough for WhatsApp): once it holds more than 5 days, the oldest leave it and only the newest
+     (n - 1) % 5 + 1 of its n days stay, so it is emptied every 5 days. Each recording of a leaving day leaves it by its scintillation class
      (report_lib.roll_temporary_window): moderate or strong, its archive moves to <--recordings-dir>/scint_corrupted
      and its metadata + scintillation indices to the "Permanent scintillating data" part; no scintillation or
      unknown (no scintillation result), its archive is DELETED from --recordings-dir, with its report results.
      Nothing is rolled while --recordings-dir is missing (NAS not mounted);
   3. refreshes, after that roll, the temporary recording calendar (opening that part) with the recording days left
-     in the 5-day window, and the permanent recording calendar (opening the "Permanent scintillating data" part)
+     in the window, and the permanent recording calendar (opening the "Permanent scintillating data" part)
      with the recordings moved to that part, both read from the report itself (report_lib.report_recordings);
   4. compiles the report (pdflatex, biber, pdflatex) into report/main.pdf.
 Each archive is appended in start-time order. A recording already in the report is not added twice (step 1 is skipped, steps 2-4 still run). The periodic
