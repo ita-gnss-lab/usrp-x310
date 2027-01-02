@@ -3,7 +3,7 @@
 recordings move to the permanent storage and part when they show moderate or strong scintillation, and are deleted otherwise, see roll_temporary_window), refresh the
 temporary and permanent recording calendars, and compile the PDF.
 
-Each recording of a day is a \\subsection "RC<n>" (n = 0 for the day's first recording, up to RECORDINGS_PER_DAY - 1) holding its
+Each recording of a day is a \\subsection "RC<n> (<bands>[, scintillation: <SVIDs>])" (n = 0 for the day's first recording, up to RECORDINGS_PER_DAY - 1) holding its
 metadata table, a \\subsubsection "Scintillation Indices" (the S4 / sigma_phi figures and severity class that
 scintillation_lib.py wrote, see scintillation_tex) and one \\subsubsection "RC<n>-sol<k>" per PVT solution derived from
 it (see session_subsection_tex), each \\input-ing the GNSS-SDR results that gnss_sdr_out2tex.py wrote for that
@@ -115,6 +115,73 @@ def result_files(results_dir):
     return sorted(results_dir.glob("results*.tex"), key=order)
 
 
+# GNSS-SDR signal code -> (name, recording channel: 0 for the L1/E1 band, 1 for the second band)
+SIGNAL_NAMES = {"1C": ("GPS L1 C/A", 0), "1B": ("Galileo E1 (B/C)", 0), "2S": ("GPS L2C (M)", 1),
+                "L5": ("GPS L5", 1), "5X": ("Galileo E5a", 1)}
+IONO_MODELS = {"Iono-Free-LC": "the dual-frequency ionosphere-free combination",
+               "Broadcast": "the broadcast ionosphere model (single frequency)"}
+TROPO_MODELS = {"Saastamoinen": "the Saastamoinen troposphere model"}
+REPO_DIR = Path(__file__).resolve().parent
+
+
+def _conf_settings(conf_path):
+    """{key: value} of a GNSS-SDR configuration file (comments skipped), {} when it is missing."""
+    if not conf_path.is_file():
+        return {}
+    settings = {}
+    for line in conf_path.read_text().splitlines():
+        line = line.split(";", 1)[0].strip()
+        if "=" in line:
+            key, value = line.split("=", 1)
+            settings[key.strip()] = value.strip()
+    return settings
+
+
+def _signals_sentence(signal_codes, session):
+    """'Signals: GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz).'"""
+    by_channel = {}
+    for code in signal_codes:
+        name, channel = SIGNAL_NAMES.get(code, (code, 0))
+        by_channel.setdefault(channel, []).append(name)
+    parts = []
+    for channel in sorted(by_channel):
+        mhz = (session["channels"][channel][1]["captures"][0]["core:frequency"] / 1e6
+               if channel < len(session["channels"]) else None)
+        where = f"channel {channel}" + (f" ({mhz:.2f} MHz)" if mhz else "")
+        parts.append(f"{' and '.join(by_channel[channel])} from {where}")
+    return "\\textbf{Signals:} " + ", and ".join(parts) + "."
+
+
+def solution_description(result_file, session, label, k):
+    """The sentences opening a '\\subsubsection{RC<n>-sol<k>}': the signals and recording channels the solution uses,
+    and its approach (GNSS-SDR's RTKLIB PVT from the run's configuration, or gnss_spp_lib.py's ionosphere-free
+    solution from the same run's observables)."""
+    run_tag = result_file.stem.removeprefix("results").removesuffix("_spp").lstrip("_")
+    conf_name_file = result_file.parent / (f"gnss_sdr_conf_{run_tag}.txt" if run_tag else "gnss_sdr_conf.txt")
+    conf = _conf_settings(REPO_DIR / conf_name_file.read_text().strip()) if conf_name_file.is_file() else {}
+    signal_codes = [key.removeprefix("Channels_").removesuffix(".count") for key, value in conf.items()
+                    if key.startswith("Channels_") and key.endswith(".count") and value.isdigit() and int(value) > 0]
+    if result_file.stem.endswith("_spp"):
+        second = [code for code in signal_codes if code in ("L5", "2S")]
+        return [_signals_sentence(["1C"] + second[:1], session),
+                f"\\textbf{{Approach:}} \\texttt{{gnss\\_spp\\_lib.py}} computes this solution from the observables and the "
+                f"decoded GPS ephemeris of the same GNSS-SDR run as {label}-sol{k - 1}. The receiver stages (signal "
+                f"source to observables) are shown there. It is a GPS-only single point positioning with the "
+                f"dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, "
+                f"the Saastamoinen troposphere model and weighted least squares above 10$^\\circ$ elevation."]
+    lines = [_signals_sentence(signal_codes, session)] if signal_codes else []
+    iono = IONO_MODELS.get(conf.get("PVT.iono_model"), "no ionosphere correction")
+    tropo = TROPO_MODELS.get(conf.get("PVT.trop_model"))
+    approach = (f"\\textbf{{Approach:}} GNSS-SDR's RTKLIB PVT, single point positioning with {iono}"
+                + (f" and {tropo}" if tropo else "") + ".")
+    if conf.get("PVT.iono_model") == "Broadcast" and "2S" in signal_codes:
+        approach += (" The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when "
+                     "GPS L1 is tracked too.")
+    if run_tag:
+        approach += f" This is a further GNSS-SDR run of the same recording. Its signal source is shown in {label}-sol0."
+    return lines + [approach]
+
+
 def session_subsection_tex(session, record_number, tex_dir=Path("report")):
     """Build one recording's '\\subsection{RC<n>}' (n = record_number - 1) with its metadata table, its
     '\\subsubsection{Scintillation Indices}' and one '\\subsubsection{RC<n>-sol<k>}' per PVT solution with its GNSS-SDR results (result_files, written by
@@ -176,7 +243,7 @@ def session_subsection_tex(session, record_number, tex_dir=Path("report")):
         rows.append(f"GNSS-SDR configuration & {span}{{{confs}}} \\\\")
 
     lines = [
-        f"\\subsection{{{record_label(record_number)}}}",
+        record_heading(session, record_number, tex_dir / "gnss_sdr" / session["name"]),
         r"\begin{table}[H]",
         r"  \centering",
         f"  \\begin{{tabular}}{{{col_spec}}}",
@@ -199,14 +266,7 @@ def session_subsection_tex(session, record_number, tex_dir=Path("report")):
         lines += ["", r"\textit{GNSS-SDR processing of this recording is not available.}"]
     label = record_label(record_number)
     for k, f in enumerate(results):
-        lines += ["", f"\\subsubsection{{{label}-sol{k}}}"]
-        if f.stem.endswith("_spp"):
-            # results_spp.tex holds only its PVT: every other stage is that of the run's GNSS-SDR solution, just before
-            lines.append(f"Computed by \\texttt{{gnss\\_spp\\_lib.py}} from the same GNSS-SDR run as {label}-sol{k - 1}, "
-                         f"whose receiver stages (signal source to observables) are shown there; only the position "
-                         f"solution differs.")
-        elif f.name != "results.tex":
-            lines.append(f"A further GNSS-SDR run of the same recording; its signal source is shown in {label}-sol0.")
+        lines += ["", f"\\subsubsection{{{label}-sol{k}}}", " ".join(solution_description(f, session, label, k))]
         lines.append(f"\\input{{{f.relative_to(tex_dir).as_posix()}}}")
     return "\n".join(lines)
 
@@ -238,6 +298,37 @@ def scintillation_tex(results_dir, tex_dir):
                  f"\\textbf{{{recording_class(results_dir)}}}.")
     lines += [f"\\input{{{tex.relative_to(tex_dir).as_posix()}}}" for tex, _ in files]
     return lines
+
+
+def band_code(session):
+    """'L1/E1+L5/E5a': the recording's channel bands, joined by '+' (a channel off the GPS/Galileo bands by its
+    centre frequency in MHz)."""
+    codes = []
+    for _, meta, _ in session["channels"]:
+        mhz = meta["captures"][0]["core:frequency"] / 1e6
+        codes.append(BAND_NAMES.get(round(mhz, 2), f"{mhz:.2f} MHz"))
+    return "+".join(codes)
+
+
+def scintillating_satellites(results_dir):
+    """Sorted SVIDs (e.g. ['E07', 'G09']) of the satellites classified moderate or strong in any band of any run of a
+    recording (scintillation*.json), each once; empty when it has no scintillation output."""
+    satellites = set()
+    for _, json_path in scintillation_files(results_dir):
+        if json_path.exists():
+            satellites |= {sat["satellite"] for sat in json.loads(json_path.read_text()).get("satellites", [])
+                           if sat.get("class") in PERMANENT_CLASSES}
+    return sorted(satellites)
+
+
+def record_heading(session, record_number, results_dir):
+    """'\\subsection{RC<n> (L1/E1+L5/E5a)}', with ', scintillation: E07, G09' in the parentheses when some of its
+    satellites scintillate (scintillating_satellites)."""
+    details = band_code(session)
+    svids = scintillating_satellites(results_dir)
+    if svids:
+        details += f", scintillation: {', '.join(svids)}"
+    return f"\\subsection{{{record_label(record_number)} ({details})}}"
 
 
 def record_label(record_number):
@@ -363,26 +454,32 @@ def day_heading(date_str, n_scintillating=None):
 
 
 def refresh_day_headings(tex_path):
-    """Rewrite every day heading of tex_path's "Temporary GNSS data" part with that day's number of recordings
-    classified with moderate or strong scintillation (recording_class), e.g. after a recording or its scintillation
-    indices were added."""
+    """Rewrite every day heading of tex_path's "Temporary GNSS data" and "Permanent scintillating data" parts with
+    that day's number of recordings classified with moderate or strong scintillation (recording_class), e.g. after a
+    recording or its scintillation indices were added, or a day was moved to the permanent part."""
     text = tex_path.read_text()
-    temporary_end = text.find(PERMANENT_PART_MARKER)
-    temporary_end = temporary_end if temporary_end >= 0 else len(text)
-    days = list(_DAY_SECTION_RE.finditer(text, 0, temporary_end))
-    for k in reversed(range(len(days))):  # from the end, so the earlier headings' offsets stay valid
-        day = days[k]
-        day_end = days[k + 1].start() if k + 1 < len(days) else temporary_end
-        names = [name for _, name in _record_blocks(text, day.end(), day_end)]
-        n_scintillating = sum(recording_class(tex_path.parent / "gnss_sdr" / name) in PERMANENT_CLASSES
-                              for name in names)
-        text = text[:day.start()] + day_heading(day.group(1), n_scintillating) + text[day.end():]
+    permanent_start = text.find(PERMANENT_PART_MARKER)
+    if permanent_start < 0:
+        parts = [(0, len(text))]
+    else:
+        permanent_end = text.rfind(r"\printbibliography")
+        permanent_end = permanent_end if permanent_end > permanent_start else text.rfind(r"\end{document}")
+        parts = [(0, permanent_start), (permanent_start, permanent_end)]
+    for part_start, part_end in reversed(parts):  # from the end, so the earlier headings' offsets stay valid
+        days = list(_DAY_SECTION_RE.finditer(text, part_start, part_end))
+        for k in reversed(range(len(days))):
+            day = days[k]
+            day_end = days[k + 1].start() if k + 1 < len(days) else part_end
+            names = [name for _, name in _record_blocks(text, day.end(), day_end)]
+            n_scintillating = sum(recording_class(tex_path.parent / "gnss_sdr" / name) in PERMANENT_CLASSES
+                                  for name in names)
+            text = text[:day.start()] + day_heading(day.group(1), n_scintillating) + text[day.end():]
     tex_path.write_text(text)
 
 
 # a recording's block in the "Temporary GNSS data" part starts at its \subsection{RC<n>} (or, before the RC<n>
 # naming, \subsection{First record}, ...) and runs up to the next recording, day section or the permanent part
-_RECORD_HEADING_RE = re.compile(r"^\\subsection\{(?:RC\d+|\w+ record)\}$", re.MULTILINE)
+_RECORD_HEADING_RE = re.compile(r"^\\subsection\{(?:RC\d+(?: \(.*\))?|\w+ record)\}$", re.MULTILINE)
 _RECORD_NAME_RE = re.compile(r"Metadata for recording \\texttt\{([^}]+)\}")
 
 

@@ -3,7 +3,7 @@
 Called by systemd/x310-process.sh with every archive it processed. For the given <name>.sigmf archives it:
   1. appends the recording to report/main.tex's "Temporary GNSS data" part: a \\section{Records on dd/mm/yyyy
      (N with scintillation)} (N in bold, refreshed at every run)
-     when it is the day's first recording, then a \\subsection{RC<n>} (RC0 to RC5) with its metadata table, a
+     when it is the day's first recording, then a \\subsection{RC<n> (<bands>[, scintillation: <SVIDs>])} (RC0 to RC5) with its metadata table, a
      \\subsubsection{Scintillation Indices} and, when gnss_sdr_out2tex.py has written them, one
      \\subsubsection{RC<n>-sol<k>} per PVT solution with its GNSS-SDR results (report/gnss_sdr/<name>/results*.tex);
   2. empties that part in blocks of KEPT_RECORDING_DAYS (5) recording days (a hopping window, so the PDF stays
@@ -91,7 +91,7 @@ def main():
     for session in new:  # one at a time: each may start a new day section
         append_to_report([session], args.tex_path, sessions)
     roll_temporary_window(args.tex_path, args.recordings_dir)
-    refresh_day_headings(args.tex_path)  # "(N with scintillation)" of each day left in the window
+    refresh_day_headings(args.tex_path)  # "(N with scintillation)" of each day, in both parts
     # after the roll: the temporary calendar shows the days left in the window, the permanent one the
     # recordings moved to the permanent part (each read from the report itself)
     temporary, permanent = report_recordings(args.tex_path)

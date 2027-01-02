@@ -53,6 +53,8 @@
 % number \paragraph too (X.Y.Z.W): the receiver stages and scintillation runs under each RCx subsubsection; the
 % \paragraph* of Part II sit directly under a \section and stay unnumbered (they would read 5.0.0.1)
 \setcounter{secnumdepth}{4}
+% show that 4th level (X.Y.Z.W, e.g. the receiver stages) nested in the PDF bookmarks too (default: 3 levels)
+\hypersetup{bookmarksdepth=4}
 
 \title{Ionospheric Scintillation Monitoring with the USRP X310}
 \author[1]{Rubem Vasconcelos Pacelli}
@@ -268,7 +270,7 @@ Aligns all channels on common receiver epochs and forms, for each satellite and 
 \end{itemize}
 
 \subsection{PVT}
-Computes position, velocity and receiver clock (PVT) from the pseudoranges and the decoded ephemeris. The antenna position was surveyed: $-23.209433^\circ$, $-45.874875^\circ$, 596.42~m (WGS-84), so the errors below are true errors, not just scatter.
+Computes position, velocity and receiver clock (PVT) from the pseudoranges and the decoded ephemeris following the description shown in Table \ref{tab:pvt-solutions}. The antenna position was surveyed: $-23.209433^\circ$, $-45.874875^\circ$, 596.42~m (WGS-84), so the errors below are true errors, not just scatter.
 \begin{itemize}
   \item \textbf{Horizontal error scatter and east/north/up error versus time} for GNSS-SDR's own solution of each run and, for the GPS runs, \texttt{gnss\_spp\_lib.py}'s dual-frequency ionosphere-free solution. Single-frequency single-point positioning is expected to stay within a few metres horizontally and ${\sim}10$~m vertically; the iono-free combination removes the ionospheric bias but amplifies the code noise about three times.
   \item \textbf{Sky plot} of the GPS satellites used by \texttt{gnss\_spp\_lib.py}.
@@ -486,7 +488,7 @@ Table~\ref{tab:temporary-calendar} shows the days of this 5-day window when reco
 
 \section{Records on 28/12/2026 \texorpdfstring{\textbf{(0 with scintillation)}}{(0 with scintillation)}}
 
-\subsection{RC0}
+\subsection{RC0 (L1/E1+L5/E5a)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -535,18 +537,18 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261228T000004Z/scintillation_galileo.tex}
 
 \subsubsection{RC0-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
 \input{gnss_sdr/x310_20261228T000004Z/results.tex}
 
 \subsubsection{RC0-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC0-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC0-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261228T000004Z/results_spp.tex}
 
 \subsubsection{RC0-sol2}
-A further GNSS-SDR run of the same recording; its signal source is shown in RC0-sol0.
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC0-sol0.
 \input{gnss_sdr/x310_20261228T000004Z/results_galileo.tex}
 
-
-\subsection{RC1}
+\subsection{RC1 (L1/E1+L2)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -594,14 +596,14 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261228T001504Z/scintillation.tex}
 
 \subsubsection{RC1-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
 \input{gnss_sdr/x310_20261228T001504Z/results.tex}
 
 \subsubsection{RC1-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC1-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261228T001504Z/results_spp.tex}
 
-
-\subsection{RC2}
+\subsection{RC2 (L1/E1+L5/E5a)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -650,18 +652,18 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261228T003004Z/scintillation_galileo.tex}
 
 \subsubsection{RC2-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
 \input{gnss_sdr/x310_20261228T003004Z/results.tex}
 
 \subsubsection{RC2-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC2-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC2-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261228T003004Z/results_spp.tex}
 
 \subsubsection{RC2-sol2}
-A further GNSS-SDR run of the same recording; its signal source is shown in RC2-sol0.
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC2-sol0.
 \input{gnss_sdr/x310_20261228T003004Z/results_galileo.tex}
 
-
-\subsection{RC3}
+\subsection{RC3 (L1/E1+L2)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -709,14 +711,14 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261228T004504Z/scintillation.tex}
 
 \subsubsection{RC3-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
 \input{gnss_sdr/x310_20261228T004504Z/results.tex}
 
 \subsubsection{RC3-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC3-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC3-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261228T004504Z/results_spp.tex}
 
-
-\subsection{RC4}
+\subsection{RC4 (L1/E1+L5/E5a)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -765,18 +767,18 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261228T010004Z/scintillation_galileo.tex}
 
 \subsubsection{RC4-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
 \input{gnss_sdr/x310_20261228T010004Z/results.tex}
 
 \subsubsection{RC4-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC4-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC4-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261228T010004Z/results_spp.tex}
 
 \subsubsection{RC4-sol2}
-A further GNSS-SDR run of the same recording; its signal source is shown in RC4-sol0.
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC4-sol0.
 \input{gnss_sdr/x310_20261228T010004Z/results_galileo.tex}
 
-
-\subsection{RC5}
+\subsection{RC5 (L1/E1+L2)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -824,16 +826,16 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261228T011504Z/scintillation.tex}
 
 \subsubsection{RC5-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
 \input{gnss_sdr/x310_20261228T011504Z/results.tex}
 
 \subsubsection{RC5-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC5-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC5-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261228T011504Z/results_spp.tex}
-
 
 \section{Records on 29/12/2026 \texorpdfstring{\textbf{(0 with scintillation)}}{(0 with scintillation)}}
 
-\subsection{RC0}
+\subsection{RC0 (L1/E1+L5/E5a)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -882,18 +884,18 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261229T000004Z/scintillation_galileo.tex}
 
 \subsubsection{RC0-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
 \input{gnss_sdr/x310_20261229T000004Z/results.tex}
 
 \subsubsection{RC0-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC0-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC0-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261229T000004Z/results_spp.tex}
 
 \subsubsection{RC0-sol2}
-A further GNSS-SDR run of the same recording; its signal source is shown in RC0-sol0.
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC0-sol0.
 \input{gnss_sdr/x310_20261229T000004Z/results_galileo.tex}
 
-
-\subsection{RC1}
+\subsection{RC1 (L1/E1+L2)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -941,14 +943,14 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261229T001504Z/scintillation.tex}
 
 \subsubsection{RC1-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
 \input{gnss_sdr/x310_20261229T001504Z/results.tex}
 
 \subsubsection{RC1-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC1-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261229T001504Z/results_spp.tex}
 
-
-\subsection{RC2}
+\subsection{RC2 (L1/E1+L5/E5a)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -997,18 +999,18 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261229T003004Z/scintillation_galileo.tex}
 
 \subsubsection{RC2-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
 \input{gnss_sdr/x310_20261229T003004Z/results.tex}
 
 \subsubsection{RC2-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC2-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC2-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261229T003004Z/results_spp.tex}
 
 \subsubsection{RC2-sol2}
-A further GNSS-SDR run of the same recording; its signal source is shown in RC2-sol0.
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC2-sol0.
 \input{gnss_sdr/x310_20261229T003004Z/results_galileo.tex}
 
-
-\subsection{RC3}
+\subsection{RC3 (L1/E1+L2)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1056,14 +1058,14 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261229T004504Z/scintillation.tex}
 
 \subsubsection{RC3-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
 \input{gnss_sdr/x310_20261229T004504Z/results.tex}
 
 \subsubsection{RC3-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC3-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC3-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261229T004504Z/results_spp.tex}
 
-
-\subsection{RC4}
+\subsection{RC4 (L1/E1+L5/E5a)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1112,18 +1114,18 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261229T010004Z/scintillation_galileo.tex}
 
 \subsubsection{RC4-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
 \input{gnss_sdr/x310_20261229T010004Z/results.tex}
 
 \subsubsection{RC4-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC4-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC4-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261229T010004Z/results_spp.tex}
 
 \subsubsection{RC4-sol2}
-A further GNSS-SDR run of the same recording; its signal source is shown in RC4-sol0.
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC4-sol0.
 \input{gnss_sdr/x310_20261229T010004Z/results_galileo.tex}
 
-
-\subsection{RC5}
+\subsection{RC5 (L1/E1+L2)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1171,16 +1173,16 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261229T011504Z/scintillation.tex}
 
 \subsubsection{RC5-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
 \input{gnss_sdr/x310_20261229T011504Z/results.tex}
 
 \subsubsection{RC5-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC5-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC5-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261229T011504Z/results_spp.tex}
-
 
 \section{Records on 30/12/2026 \texorpdfstring{\textbf{(0 with scintillation)}}{(0 with scintillation)}}
 
-\subsection{RC0}
+\subsection{RC0 (L1/E1+L5/E5a)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1229,18 +1231,18 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261230T000004Z/scintillation_galileo.tex}
 
 \subsubsection{RC0-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
 \input{gnss_sdr/x310_20261230T000004Z/results.tex}
 
 \subsubsection{RC0-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC0-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC0-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261230T000004Z/results_spp.tex}
 
 \subsubsection{RC0-sol2}
-A further GNSS-SDR run of the same recording; its signal source is shown in RC0-sol0.
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC0-sol0.
 \input{gnss_sdr/x310_20261230T000004Z/results_galileo.tex}
 
-
-\subsection{RC1}
+\subsection{RC1 (L1/E1+L2)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1288,14 +1290,14 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261230T001504Z/scintillation.tex}
 
 \subsubsection{RC1-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
 \input{gnss_sdr/x310_20261230T001504Z/results.tex}
 
 \subsubsection{RC1-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC1-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261230T001504Z/results_spp.tex}
 
-
-\subsection{RC2}
+\subsection{RC2 (L1/E1+L5/E5a)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1344,18 +1346,18 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261230T003004Z/scintillation_galileo.tex}
 
 \subsubsection{RC2-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
 \input{gnss_sdr/x310_20261230T003004Z/results.tex}
 
 \subsubsection{RC2-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC2-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC2-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261230T003004Z/results_spp.tex}
 
 \subsubsection{RC2-sol2}
-A further GNSS-SDR run of the same recording; its signal source is shown in RC2-sol0.
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC2-sol0.
 \input{gnss_sdr/x310_20261230T003004Z/results_galileo.tex}
 
-
-\subsection{RC3}
+\subsection{RC3 (L1/E1+L2)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1403,14 +1405,14 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261230T004504Z/scintillation.tex}
 
 \subsubsection{RC3-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
 \input{gnss_sdr/x310_20261230T004504Z/results.tex}
 
 \subsubsection{RC3-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC3-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC3-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261230T004504Z/results_spp.tex}
 
-
-\subsection{RC4}
+\subsection{RC4 (L1/E1+L5/E5a)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1459,18 +1461,18 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261230T010004Z/scintillation_galileo.tex}
 
 \subsubsection{RC4-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
 \input{gnss_sdr/x310_20261230T010004Z/results.tex}
 
 \subsubsection{RC4-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC4-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC4-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261230T010004Z/results_spp.tex}
 
 \subsubsection{RC4-sol2}
-A further GNSS-SDR run of the same recording; its signal source is shown in RC4-sol0.
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC4-sol0.
 \input{gnss_sdr/x310_20261230T010004Z/results_galileo.tex}
 
-
-\subsection{RC5}
+\subsection{RC5 (L1/E1+L2)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1518,16 +1520,16 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261230T011504Z/scintillation.tex}
 
 \subsubsection{RC5-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
 \input{gnss_sdr/x310_20261230T011504Z/results.tex}
 
 \subsubsection{RC5-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC5-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC5-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261230T011504Z/results_spp.tex}
-
 
 \section{Records on 31/12/2026 \texorpdfstring{\textbf{(4 with scintillation)}}{(4 with scintillation)}}
 
-\subsection{RC0}
+\subsection{RC0 (L1/E1+L5/E5a)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1576,18 +1578,18 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261231T000004Z/scintillation_galileo.tex}
 
 \subsubsection{RC0-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
 \input{gnss_sdr/x310_20261231T000004Z/results.tex}
 
 \subsubsection{RC0-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC0-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC0-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261231T000004Z/results_spp.tex}
 
 \subsubsection{RC0-sol2}
-A further GNSS-SDR run of the same recording; its signal source is shown in RC0-sol0.
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC0-sol0.
 \input{gnss_sdr/x310_20261231T000004Z/results_galileo.tex}
 
-
-\subsection{RC1}
+\subsection{RC1 (L1/E1+L2)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1635,14 +1637,14 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261231T001504Z/scintillation.tex}
 
 \subsubsection{RC1-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
 \input{gnss_sdr/x310_20261231T001504Z/results.tex}
 
 \subsubsection{RC1-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC1-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261231T001504Z/results_spp.tex}
 
-
-\subsection{RC2}
+\subsection{RC2 (L1/E1+L5/E5a, scintillation: G21)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1691,18 +1693,18 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261231T003004Z/scintillation_galileo.tex}
 
 \subsubsection{RC2-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
 \input{gnss_sdr/x310_20261231T003004Z/results.tex}
 
 \subsubsection{RC2-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC2-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC2-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261231T003004Z/results_spp.tex}
 
 \subsubsection{RC2-sol2}
-A further GNSS-SDR run of the same recording; its signal source is shown in RC2-sol0.
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC2-sol0.
 \input{gnss_sdr/x310_20261231T003004Z/results_galileo.tex}
 
-
-\subsection{RC3}
+\subsection{RC3 (L1/E1+L2, scintillation: G21)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1750,14 +1752,14 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261231T004504Z/scintillation.tex}
 
 \subsubsection{RC3-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
 \input{gnss_sdr/x310_20261231T004504Z/results.tex}
 
 \subsubsection{RC3-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC3-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC3-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261231T004504Z/results_spp.tex}
 
-
-\subsection{RC4}
+\subsection{RC4 (L1/E1+L5/E5a, scintillation: G19)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1806,18 +1808,18 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261231T010004Z/scintillation_galileo.tex}
 
 \subsubsection{RC4-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
 \input{gnss_sdr/x310_20261231T010004Z/results.tex}
 
 \subsubsection{RC4-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC4-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC4-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261231T010004Z/results_spp.tex}
 
 \subsubsection{RC4-sol2}
-A further GNSS-SDR run of the same recording; its signal source is shown in RC4-sol0.
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC4-sol0.
 \input{gnss_sdr/x310_20261231T010004Z/results_galileo.tex}
 
-
-\subsection{RC5}
+\subsection{RC5 (L1/E1+L2, scintillation: E31, G09)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1865,16 +1867,16 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261231T011504Z/scintillation.tex}
 
 \subsubsection{RC5-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
 \input{gnss_sdr/x310_20261231T011504Z/results.tex}
 
 \subsubsection{RC5-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC5-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC5-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20261231T011504Z/results_spp.tex}
-
 
 \section{Records on 01/01/2027 \texorpdfstring{\textbf{(6 with scintillation)}}{(6 with scintillation)}}
 
-\subsection{RC0}
+\subsection{RC0 (L1/E1+L5/E5a, scintillation: E07, G09)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1923,18 +1925,18 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20270101T000004Z/scintillation_galileo.tex}
 
 \subsubsection{RC0-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
 \input{gnss_sdr/x310_20270101T000004Z/results.tex}
 
 \subsubsection{RC0-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC0-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC0-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20270101T000004Z/results_spp.tex}
 
 \subsubsection{RC0-sol2}
-A further GNSS-SDR run of the same recording; its signal source is shown in RC0-sol0.
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC0-sol0.
 \input{gnss_sdr/x310_20270101T000004Z/results_galileo.tex}
 
-
-\subsection{RC1}
+\subsection{RC1 (L1/E1+L2, scintillation: G09, G17)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -1982,14 +1984,14 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20270101T001504Z/scintillation.tex}
 
 \subsubsection{RC1-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
 \input{gnss_sdr/x310_20270101T001504Z/results.tex}
 
 \subsubsection{RC1-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC1-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC1-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20270101T001504Z/results_spp.tex}
 
-
-\subsection{RC2}
+\subsection{RC2 (L1/E1+L5/E5a, scintillation: E07)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -2038,18 +2040,18 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20270101T003004Z/scintillation_galileo.tex}
 
 \subsubsection{RC2-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
 \input{gnss_sdr/x310_20270101T003004Z/results.tex}
 
 \subsubsection{RC2-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC2-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC2-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20270101T003004Z/results_spp.tex}
 
 \subsubsection{RC2-sol2}
-A further GNSS-SDR run of the same recording; its signal source is shown in RC2-sol0.
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC2-sol0.
 \input{gnss_sdr/x310_20270101T003004Z/results_galileo.tex}
 
-
-\subsection{RC3}
+\subsection{RC3 (L1/E1+L2, scintillation: G17, G21)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -2097,14 +2099,14 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20270101T004504Z/scintillation.tex}
 
 \subsubsection{RC3-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
 \input{gnss_sdr/x310_20270101T004504Z/results.tex}
 
 \subsubsection{RC3-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC3-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC3-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20270101T004504Z/results_spp.tex}
 
-
-\subsection{RC4}
+\subsection{RC4 (L1/E1+L5/E5a, scintillation: G17, G19)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -2153,18 +2155,18 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20270101T010004Z/scintillation_galileo.tex}
 
 \subsubsection{RC4-sol0}
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination.
 \input{gnss_sdr/x310_20270101T010004Z/results.tex}
 
 \subsubsection{RC4-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC4-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L5 from channel 1 (1176.45 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC4-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20270101T010004Z/results_spp.tex}
 
 \subsubsection{RC4-sol2}
-A further GNSS-SDR run of the same recording; its signal source is shown in RC4-sol0.
+\textbf{Signals:} Galileo E1 (B/C) from channel 0 (1575.42 MHz), and Galileo E5a from channel 1 (1176.45 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the dual-frequency ionosphere-free combination and the Saastamoinen troposphere model. This is a further GNSS-SDR run of the same recording. Its signal source is shown in RC4-sol0.
 \input{gnss_sdr/x310_20270101T010004Z/results_galileo.tex}
 
-
-\subsection{RC5}
+\subsection{RC5 (L1/E1+L2, scintillation: E23, G17, G19)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -2212,10 +2214,11 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20270101T011504Z/scintillation.tex}
 
 \subsubsection{RC5-sol0}
+\textbf{Signals:} GPS L1 C/A and Galileo E1 (B/C) from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} GNSS-SDR's RTKLIB PVT, single point positioning with the broadcast ionosphere model (single frequency) and the Saastamoinen troposphere model. The GPS L2C pseudoranges are tracked but not used, since GNSS-SDR v0.0.20 drops them when GPS L1 is tracked too.
 \input{gnss_sdr/x310_20270101T011504Z/results.tex}
 
 \subsubsection{RC5-sol1}
-Computed by \texttt{gnss\_spp\_lib.py} from the same GNSS-SDR run as RC5-sol0, whose receiver stages (signal source to observables) are shown there; only the position solution differs.
+\textbf{Signals:} GPS L1 C/A from channel 0 (1575.42 MHz), and GPS L2C (M) from channel 1 (1227.60 MHz). \textbf{Approach:} \texttt{gnss\_spp\_lib.py} computes this solution from the observables and the decoded GPS ephemeris of the same GNSS-SDR run as RC5-sol0. The receiver stages (signal source to observables) are shown there. It is a GPS-only single point positioning with the dual-frequency ionosphere-free combination, pseudoranges carrier-smoothed over 100~s, the Saastamoinen troposphere model and weighted least squares above 10$^\circ$ elevation.
 \input{gnss_sdr/x310_20270101T011504Z/results_spp.tex}
 
 \part{Permanent scintillating data}
@@ -2262,9 +2265,9 @@ Table~\ref{tab:permanent-calendar} shows the days of the permanently stored reco
 \end{table}
 
 
-\section{Records on 27/12/2026}
+\section{Records on 27/12/2026 \texorpdfstring{\textbf{(2 with scintillation)}}{(2 with scintillation)}}
 
-\subsection{RC0}
+\subsection{RC0 (L1/E1+L5/E5a, scintillation: E05)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}
@@ -2312,7 +2315,7 @@ Severity class of the recording (the highest of its runs, Table~\ref{tab:scintil
 \input{gnss_sdr/x310_20261227T000004Z/scintillation.tex}
 \input{gnss_sdr/x310_20261227T000004Z/scintillation_galileo.tex}
 
-\subsection{RC2}
+\subsection{RC2 (L1/E1+L5/E5a, scintillation: E25)}
 \begin{table}[H]
   \centering
   \begin{tabular}{|l|l|l|}

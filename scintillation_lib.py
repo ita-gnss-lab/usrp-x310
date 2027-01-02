@@ -515,7 +515,7 @@ def write_report(out, tex_root, tag, run_title, satellites, start_utc, duration)
     """scintillation[_<tag>].tex (the figure and the run's class) and its figure, in out."""
     figure_path = out / (f"{tag}_scintillation.{FIG_FORMAT}" if tag else f"scintillation.{FIG_FORMAT}")
     tex_path = out / (f"scintillation_{tag}.tex" if tag else "scintillation.tex")
-    lines = [f"\\paragraph{{{run_title}.}}"]
+    lines = [f"\\paragraph[{run_title}]{{{run_title}.}}"]  # the PDF bookmark without the dot
     if not any(s["curve"]["time_s"] for s in satellites):
         lines.append("\\textit{Not produced: no satellite tracked long enough for a 60-s index.}")
     else:

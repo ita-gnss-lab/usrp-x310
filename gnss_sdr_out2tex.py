@@ -207,9 +207,10 @@ class Tex:
 
     def para(self, title, text=""):
         """One receiver stage: a numbered run-in \\paragraph under the report's RCx-solN \\subsubsection, its title
-        ending with a dot. Without text, \\mbox{} starts the paragraph, so that the heading is typeset before the
+        ending with a dot (not in its PDF bookmark, given as the optional argument). Without text, \\mbox{} starts the paragraph, so that the heading is typeset before the
         stage's first figure ([H]) rather than after it."""
-        self.lines += [f"\\paragraph{{{title.rstrip('.')}.}}" + ("" if text else "\\mbox{}"), text, ""]
+        title = title.rstrip(".")
+        self.lines += [f"\\paragraph[{title}]{{{title}.}}" + ("" if text else "\\mbox{}"), text, ""]
 
     def text(self, text):
         self.lines += [text, ""]
@@ -900,8 +901,10 @@ def main():
         # \subsubsections, now run-in \paragraphs ending with a dot
         text = re.sub(r"^(\\subsubsection\{[^}]*?) \([^()]*\)\}$", r"\1}", text, flags=re.MULTILINE)
         text = re.sub(r"^\\subsubsection\{([^}]*?)\.?\}$", r"\\paragraph{\1.}", text, flags=re.MULTILINE)
-        text = re.sub(r"^(\\paragraph\{[^}]*\})\n\n", r"\1\\mbox{}\n\n", text, flags=re.MULTILINE)
-        tex.lines = [text[:text.index("\\paragraph{PVT")].rstrip("\n"), ""]
+        # the PDF bookmark without the dot: \paragraph{Title.} -> \paragraph[Title]{Title.}
+        text = re.sub(r"^\\paragraph\{([^}]*?)\.\}", r"\\paragraph[\1]{\1.}", text, flags=re.MULTILINE)
+        text = re.sub(r"^(\\paragraph(?:\[[^]]*\])?\{[^}]*\})\n\n", r"\1\\mbox{}\n\n", text, flags=re.MULTILINE)
+        tex.lines = [text[:re.search(r"^\\paragraph(?:\[[^]]*\])?\{PVT", text, re.MULTILINE).start()].rstrip("\n"), ""]
         obs_path = run_dir / "observables.mat"
         obs = load_observables(obs_path, sum(b[2] for b in bands)) if obs_path.exists() else None
     else:
