@@ -71,6 +71,13 @@ push_report() {
     echo "report committed and pushed ($(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD))"
 }
 
+# Whether recording $1's run (optional tag $2) already has its report results, from an earlier run that was stopped
+# before the report step (e.g. by the timeout): its figures/tables and scintillation indices, the last files written
+is_processed() {
+    local suffix=${2:+_$2}
+    [[ -f "$REPORT_DIR/$1/results$suffix.tex" && -f "$REPORT_DIR/$1/scintillation$suffix.json" ]]
+}
+
 mkdir -p "$STATE_DIR"
 # its own lock: never two processing runs at once (the recorder's .lock is independent)
 exec 8>"$STATE_DIR/.process.lock"
@@ -106,10 +113,18 @@ for line in "${queued[@]}"; do
         continue
     fi
     current_stage="GNSS-SDR of $name ($conf)"
-    process_recording "$archive" "$conf"
+    if is_processed "$name"; then
+        echo "$name ($conf) already processed by an earlier run; skipped"
+    else
+        process_recording "$archive" "$conf"
+    fi
     if [[ -n "${extra_conf:-}" && "$extra_conf" != "-" ]]; then
         current_stage="GNSS-SDR of $name ($extra_conf)"
-        process_recording "$archive" "$extra_conf" "$extra_tag"
+        if is_processed "$name" "$extra_tag"; then
+            echo "$name ($extra_conf) already processed by an earlier run; skipped"
+        else
+            process_recording "$archive" "$extra_conf" "$extra_tag"
+        fi
     fi
     archives+=("$archive")
     names+=("$name")
